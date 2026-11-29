@@ -27,6 +27,7 @@ var hospitalRouter = require("./src/routes/hospital");
 var equipamentoRouter = require("./src/routes/equipamento");
 var analiseLotesRouter = require("./src/routes/analiseLotes");
 var dashboardAlertasRouter = require("./src/routes/dashboardAlertas");
+var billingRouter = require("./src/routes/billing");
 var mapaRouter = require("./src/routes/mapa");
 var chamadosRouter = require("./src/routes/chamados");
 var baseRouter = require("./src/routes/base");
@@ -58,6 +59,7 @@ app.use("/hospital", hospitalRouter)
 app.use("/equipamento", equipamentoRouter);
 app.use("/analise-lotes", analiseLotesRouter);
 app.use("/dashboard-alertas", dashboardAlertasRouter);
+app.use("/billing", billingRouter);
 app.use("/mapa", mapaRouter);
 app.use("/chamados", chamadosRouter);
 app.use("/bases", baseRouter);
