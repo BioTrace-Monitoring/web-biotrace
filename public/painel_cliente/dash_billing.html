@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Billing | BioTrace</title>
+
+    <link rel="icon" href="../assets/icons/BioTrace (4).png" type="image/png">
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/dash_billing.css">
+</head>
+
+<body>
+    <div class="app">
+
+        <!-- Menu lateral -->
+        <aside class="sidebar" id="sidebar">
+
+            <div class="sidebar-header">
+                <a href="index.html" class="logo">
+                    <img src="../assets/icons/BioTrace (4).png" alt="BioTrace Logo">
+                </a>
+
+                <button class="sidebar-close" id="sidebarClose" type="button">
+                    &times;
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+
+                <span class="nav-title">Principal</span>
+
+                <a href="index.html" class="nav-item">
+                    <span class="nav-icon">📊</span>
+                    <span>Visão Geral</span>
+                </a>
+
+                <a href="equipamentos.html" class="nav-item">
+                    <span class="nav-icon">📟</span>
+                    <span>Equipamentos</span>
+                </a>
+
+                <span class="nav-title nav-title-dashboards">
+                    Dashboards
+                </span>
+
+                <a href="dash_engenheiro.html" class="nav-item">
+                    <span class="nav-icon">📈</span>
+                    <span>Equipamentos por lote</span>
+                </a>
+
+                <a href="analise-lotes.html" class="nav-item">
+                    <span class="nav-icon">📉</span>
+                    <span>Análise de lotes</span>
+                </a>
+
+                <a href="dash_proporcao_alertas.html" class="nav-item">
+                    <span class="nav-icon">📊</span>
+                    <span>Proporção de alertas</span>
+                </a>
+
+                <a href="dash-operacional.html" class="nav-item">
+                    <span class="nav-icon">📈</span>
+                    <span>Dashboard operacional</span>
+                </a>
+
+                <a href="dash_billing.html" class="nav-item active">
+                    <span class="nav-icon">💲</span>
+                    <span>Billing</span>
+                </a>
+
+                <span class="nav-title nav-title-spacing">
+                    Cadastros
+                </span>
+
+                <a href="hospitais.html" class="nav-item">
+                    <span class="nav-icon">🏥</span>
+                    <span>Cadastrar hospital</span>
+                </a>
+
+                <a href="cadastrar-usuario.html" class="nav-item">
+                    <span class="nav-icon">👤</span>
+                    <span>Cadastrar usuário</span>
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sidebar-user">
+
+                    <div id="usuario_avatar" class="usuario-avatar">
+                        BT
+                    </div>
+
+                    <div class="user-info">
+                        <strong id="nome_cliente">Usuário BioTrace</strong>
+                        <span id="email_cliente">perfil@biotrace.com</span>
+                    </div>
+
+                </div>
+
+                <button class="sidebar-logout" id="btnSair" type="button">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M9 5H5v14h4M10 12h10m-4-4 4 4-4 4" />
+                    </svg>
+                </button>
+
+            </div>
+        </aside>
+
+        <!-- Conteúdo principal -->
+        <main class="main-content">
+
+            <header class="mobile-header">
+                <button class="menu-button" id="menuButton" type="button">
+                    ☰
+                </button>
+
+                <img src="../assets/icons/BioTrace (4).png" alt="BioTrace" class="mobile-logo">
+            </header>
+
+            <div class="page-content">
+
+                <!-- Cabeçalho da página -->
+                <div class="page-heading">
+                    <div class="eyebrow">
+                        <span class="eyebrow-dot"></span>
+                        INFRAESTRUTURA / BILLING
+                    </div>
+
+                    <h1>Custos de infraestrutura</h1>
+
+                    <p>
+                        Acompanhe os custos de referência e as projeções financeiras dos serviços em nuvem.
+                    </p>
+                </div>
+
+                <!-- Dashboard Billing -->
+                <section class="billing-dashboard">
+
+                    <!-- Filtro de período -->
+                    <div class="billing-toolbar">
+
+                        <span class="billing-status" id="billingStatus">
+                            ● Carregando dados da AWS...
+                        </span>
+
+                        <div class="filters">
+                            <label for="period">Período de referência</label>
+                            <select id="period"></select>
+                            <button type="button" id="refreshBilling" class="billing-refresh" disabled>
+                                <span id="refreshIcon">↻</span>
+                                <span id="refreshText">Atualizar dados</span>
+                            </button>
+                        </div>
+
+                    </div>
+
+                    <!-- Indicadores financeiros -->
+                    <div class="cards">
+
+                        <article class="kpi primary">
+                            <label>Custo de referência acumulado <span>＄</span></label>
+                            <strong id="total">—</strong>
+                            <small id="range"></small>
+                        </article>
+
+                        <article class="kpi">
+                            <label> Período anterior<span>↗</span></label>
+                            <strong id="previous">—</strong>
+                            <small id="variation"></small>
+                        </article>
+
+                        <article class="kpi">
+                            <label>
+                                <span id="forecastTitle">PREVISÃO DE FECHAMENTO</span>
+                                <span>⌁</span>
+                            </label>
+                            <strong id="forecast">—</strong>
+                            <small id="forecastDate"></small>
+                        </article>
+
+                    </div>
+
+                    <!-- Gráficos -->
+                    <div class="charts-grid">
+
+                        <!-- Evolução e previsão -->
+                        <article class="panel">
+
+                            <div class="panelhead">
+
+                                <div>
+                                    <h2>Evolução e previsão de custos</h2>
+                                    <p>Custo de referência acumulado · USD</p>
+                                </div>
+
+                                <div class="legend">
+                                    <span>Histórico</span>
+                                    <span>Projeção linear</span>
+                                </div>
+
+                            </div>
+
+                            <div id="chart"></div>
+
+                            <div class="note" id="model"></div>
+
+                        </article>
+
+                        <!-- Distribuição por serviço -->
+                        <article class="panel distribution">
+
+                            <div class="panelhead">
+
+                                <div>
+                                    <h2>Distribuição de custos por serviço</h2>
+                                    <p>Custos de referência por serviço</p>
+                                </div>
+
+                                <b id="serviceTotal"></b>
+
+                            </div>
+
+                            <div id="bars"></div>
+
+                            <div class="note" id="largest"></div>
+
+                        </article>
+
+                    </div>
+
+                    <div class="source" id="billingSource">
+                        Fonte: AWS Cost Explorer.
+                        Aguardando carregamento dos dados.
+                    </div>
+
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <script src="./js/dashboard.js"></script>
+    <script src="./js/dash_billing.js"></script>
+
+</body>
+
+</html>
