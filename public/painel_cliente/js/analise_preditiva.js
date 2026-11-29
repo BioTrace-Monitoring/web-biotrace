@@ -44,6 +44,7 @@ async function atualizar() {
     el('resultadosAnalise').hidden = true;
     el('exportarResumo').hidden = true;
     el('tentarNovamente').hidden = true;
+    el('statusAnalise').hidden = false;
     el('escopo').textContent = 'Carregando a análise térmica…';
     try {
         if (!catalogo) {
@@ -64,6 +65,7 @@ async function atualizar() {
         mostrarAnalise();
     } catch (erro) {
         if (consulta.signal.aborted) return;
+        el('statusAnalise').hidden = false;
         el('escopo').textContent = 'Não foi possível carregar a análise. ' + erro.message;
         el('tentarNovamente').hidden = false;
     }
@@ -95,7 +97,7 @@ function acao(lote) {
 }
 
 function mostrarAnalise() {
-    const { lotes, periodo, referencia_em } = analise;
+    const { lotes, referencia_em } = analise;
     const comHistorico = lotes.filter(lote => lote.horas.length);
     const projetados = lotes.filter(lote => lote.projecao.a_partir_de);
     const cruzamentos = projetados.filter(lote => lote.projecao.estado === 'cruzamento');
@@ -103,11 +105,8 @@ function mostrarAnalise() {
     const cadastradas = soma('unidades_cadastradas');
     const recentes = soma('unidades_com_coleta_recente');
     const avaliadas = soma('unidades_avaliadas_no_periodo');
-    const ultima = Math.max(...comHistorico.map(lote => Date.parse(lote.estatisticas.ultima_leitura_termica_em)));
-    const intervalo = dataCurta(periodo.inicio) + ' a ' + dataCurta(periodo.fim_exclusivo) + ' (Brasília)';
-    el('escopo').textContent = !comHistorico.length
-        ? 'Sem leituras térmicas para os filtros selecionados · ' + intervalo
-        : intervalo + ' · ' + lotes.length + ' lote(s) · Última leitura térmica: ' + dataCurta(ultima);
+    el('statusAnalise').hidden = true;
+    el('escopo').textContent = '';
     el('kpiRisco').textContent = projetados.length ? cruzamentos.length + ' / ' + projetados.length : '—';
     el('detalheRisco').textContent = projetados.length ? 'Entre os lotes com projeção disponível.' : 'Nenhum lote apto para projeção no período.';
     el('kpiLimite').textContent = avaliadas ? soma('unidades_no_limite') + ' / ' + avaliadas : '—';
@@ -168,11 +167,18 @@ function reta(ajuste, inicio, fim) {
 
 function atualizarGraficos(lotes) {
     const series = [];
+    const legenda = el('legendaAjuste');
+    legenda.replaceChildren();
     let inicio = Infinity, fim = -Infinity;
     lotes.forEach((lote, i) => {
         const pontos = lote.horas.map(hora => ({ x: Date.parse(hora.periodo_inicio), y: hora.media }));
         if (!pontos.length) return;
         const cor = CORES[i % CORES.length];
+        const item = document.createElement('li');
+        item.style.borderColor = cor;
+        item.textContent = `${lote.numero_lote} · R² ${numero(lote.regressao?.r2, 2)}`;
+        if (!lote.projecao.a_partir_de) item.textContent += ' · ' + textoProjecao(lote.projecao);
+        legenda.append(item);
         const primeiro = pontos[0].x;
         const ultimo = pontos.at(-1).x;
         inicio = Math.min(inicio, primeiro);
@@ -187,6 +193,7 @@ function atualizarGraficos(lotes) {
             series.push(linha(lote.numero_lote + ' · projeção', cor, reta(lote.regressao, base, horizonte), [6, 5]));
         }
     });
+    legenda.hidden = !legenda.childElementCount;
     const limites = new Set(lotes.filter(lote => lote.horas.length).map(lote => lote.projecao.limite_c));
     const limite = limites.values().next().value;
     if (series.length && limites.size === 1 && Number.isFinite(limite)) {
@@ -199,7 +206,28 @@ function atualizarGraficos(lotes) {
             label: 'Desvio padrão (°C)', data: lotes.map(lote => lote.estatisticas.desvio_padrao_c),
             backgroundColor: lotes.map((_, i) => CORES[i % CORES.length])
         }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: false, scales: { y: { beginAtZero: true } } }
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            plugins: {
+                legend: {
+                    onClick(_evento, item, { chart }) {
+                        chart.toggleDataVisibility(item.index);
+                        chart.update();
+                    },
+                    labels: {
+                        boxWidth: 10,
+                        generateLabels(chart) {
+                            const { labels, datasets } = chart.data;
+                            return labels.map((text, index) => ({
+                                text, index, fillStyle: datasets[0].backgroundColor[index], lineWidth: 0,
+                                hidden: !chart.getDataVisibility(index)
+                            }));
+                        }
+                    }
+                }
+            },
+            scales: { y: { beginAtZero: true } }
+        }
     } : null);
 }
 

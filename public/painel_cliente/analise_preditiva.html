@@ -107,7 +107,6 @@
           <header class="engenharia-cabecalho">
             <div><div class="eyebrow">ENGENHARIA / ANÁLISE ESTATÍSTICA</div>
               <h1>Quais lotes podem atingir o limite térmico?</h1>
-              <p>Compare as tendências térmicas dos lotes e acompanhe quantas unidades atingiram o limite.</p>
             </div>
             <button id="exportarResumo" class="botao secundario" type="button" hidden>Exportar resumo CSV</button>
           </header>
@@ -118,7 +117,7 @@
             <label>Histórico de operação<select id="filtroJanela"><option value="7">Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="30" selected>Últimos 30 dias</option></select></label>
             <button id="limparFiltros" class="botao secundario" type="button">Limpar filtros</button>
           </section>
-          <div>
+          <div id="statusAnalise" hidden>
             <p id="escopo" class="texto-apoio" role="status"></p>
             <button id="tentarNovamente" class="botao secundario detalhes" type="button" hidden>Tentar novamente</button>
           </div>
@@ -134,23 +133,15 @@
             </section>
             <section class="engenharia-graficos" aria-label="Tendência e dispersão térmica">
               <article class="painel">
-                <div class="titulo-painel"><div><h2>Temperatura média da CPU ao longo do tempo</h2><p>Leituras de operação agrupadas por hora.</p></div><span class="rotulo">REGRESSÃO LINEAR</span></div>
+                <h2>Temperatura média da CPU ao longo do tempo</h2><p>Leituras de operação agrupadas por hora.</p>
                 <div class="canvas-engenharia"><canvas id="graficoTendencia" role="img" aria-label="Temperatura média por hora de coleta, ajuste linear e projeção por lote."></canvas><p id="erroTendencia" hidden></p></div>
-                <p class="texto-apoio">Os pontos mostram as médias horárias e cada cor representa um lote. A linha contínua mostra o ajuste e a tracejada, a projeção de até 24 h após o último ponto. A linha cinza indica o limite comum, quando disponível.</p>
-                <p class="texto-apoio">A projeção supõe que a tendência se mantenha. Ela exige limite comum, histórico compatível com o cadastro, temperatura recente nas unidades avaliadas e ajuste consistente.</p>
+                <ul id="legendaAjuste" class="legenda-ajuste" aria-label="R² e disponibilidade da projeção por lote" hidden></ul>
               </article>
               <article class="painel">
                 <h2>Quanto a temperatura varia em cada lote?</h2><p>Desvio padrão populacional de todas as leituras do período, em °C.</p>
                 <div class="canvas-engenharia"><canvas id="graficoDispersao" role="img" aria-label="Desvio padrão da temperatura por lote."></canvas><p id="erroDispersao" hidden></p></div>
-                <p class="texto-apoio">Maior dispersão pede investigação: pode refletir aquecimento ao longo do período ou diferença entre unidades. Compare com a tendência; sozinha, não indica falha.</p>
               </article>
             </section>
-            <details class="painel fontes-engenharia">
-              <summary>Como os cálculos apoiam a validação técnica?</summary>
-              <p><strong>Origem:</strong> a Gold no S3 fornece a telemetria histórica. Modelos, lotes, equipamentos e limites vêm do cadastro no MySQL. A coleta em andamento pode demorar a chegar à Gold.</p>
-              <p><strong>Média e desvio:</strong> usam as amostras recebidas com o mesmo peso, sem ponderação pelo tempo. <strong>Regressão:</strong> T = a × horas + b, calculada sobre as médias por hora de coleta. A inclinação a mede °C/h; R² mede o ajuste à variação observada, não a precisão futura.</p>
-              <p><strong>Coleta recente:</strong> unidades com leitura nas 24 h anteriores à referência / unidades cadastradas no lote. Os indicadores de coleta e de limite usam o cadastro atual. As estatísticas do lote incluem as séries vinculadas a ele no momento da coleta.</p>
-            </details>
           </div>
         </div>
       </main>
