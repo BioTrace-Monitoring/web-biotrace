@@ -26,7 +26,7 @@
     <script src="./js/dashboard.js" defer></script>
     <script src="./js/dash_eficiencia_chamados.js" defer></script>
   </head>
-  <body>
+  <body class="efficiency-page">
     <div class="app">
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
@@ -103,9 +103,22 @@
             </header>
             <div class="page">
               <header class="page-header">
-                <div class="eyebrow"><span class="dot dot-purple"></span> Desempenho operacional</div>
-                <h1 id="page-title">Eficiência de chamados</h1>
-                <p>Acompanhe chamados, eficiência ajustada pelo deslocamento e trajeto do funcionário.</p>
+                <div>
+                  <div class="eyebrow"><span class="dot dot-purple"></span> Desempenho operacional</div>
+                  <h1 id="page-title">Eficiência de chamados</h1>
+                  <p>Acompanhe chamados, eficiência ajustada pelo deslocamento e trajeto do funcionário.</p>
+                </div>
+                <div class="jira-refresh">
+                  <button type="button" id="refresh-jira" class="jira-refresh-button">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+                      <path d="M11.57 11.51H0a5.22 5.22 0 0 0 5.23 5.22h2.13v2.05A5.22 5.22 0 0 0 12.57 24V12.51a1 1 0 0 0-1-1Z"/>
+                      <path d="M17.29 5.76H5.72a5.22 5.22 0 0 0 5.22 5.21h2.13v2.06a5.22 5.22 0 0 0 5.22 5.21V6.76a1 1 0 0 0-1-1Z" opacity=".75"/>
+                      <path d="M23 0H11.43a5.22 5.22 0 0 0 5.22 5.22h2.13v2.05A5.22 5.22 0 0 0 24 12.49V1a1 1 0 0 0-1-1Z"/>
+                    </svg>
+                    <span>Atualizar Jira</span>
+                  </button>
+                  <p id="chamados-api-status" role="status"></p>
+                </div>
               </header>
 
               <div class="dashboard">
@@ -206,7 +219,6 @@
                         <div class="history-heading">
                           <div>
                             <h2>Histórico de chamados</h2>
-                            <p id="chamados-api-status" role="status"></p>
                             <p class="muted">Selecione um chamado concluído para ver a base e o hospital</p>
                           </div>
                           <span class="count-badge" id="history-count">0</span>

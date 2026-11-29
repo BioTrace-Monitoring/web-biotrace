@@ -632,7 +632,9 @@ function configurarCriterios() {
     });
 }
 
-async function consultarChamadosEmpresa() {
+async function consultarChamadosEmpresa(manual = false) {
+    const botao = document.getElementById("refresh-jira");
+    if (botao.disabled) return;
     const status = document.getElementById("chamados-api-status");
     const idEmpresa = Number(localStorage.getItem("FK_EMPRESA"));
     const token = localStorage.getItem("token");
@@ -643,10 +645,12 @@ async function consultarChamadosEmpresa() {
         return;
     }
 
-    status.textContent = "Consultando chamados da empresa...";
+    botao.disabled = true;
+    status.textContent = "Consultando o Jira…";
     try {
         const resposta = await fetch(`/chamados/${idEmpresa}`, {
-            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+            cache: "no-store"
         });
         const dados = await resposta.json();
         if (!resposta.ok) {
@@ -658,11 +662,19 @@ async function consultarChamadosEmpresa() {
         funcionarios = dados.funcionarios;
         estadoChamados = "pronto";
         renderizarPainel();
-        status.textContent = funcionarios.length ? "" : "Nenhum funcionário recebido para esta empresa.";
+        status.textContent = funcionarios.length
+            ? (manual ? "Chamados atualizados." : "")
+            : "Nenhum funcionário recebido para esta empresa.";
     } catch (erro) {
-        status.textContent = erro.message;
-        estadoChamados = "erro";
-        renderizarHospitais(agruparHospitais([]), 0);
+        if (estadoChamados === "pronto") {
+            status.textContent = `${erro.message} Os dados anteriores continuam visíveis.`;
+        } else {
+            status.textContent = erro.message;
+            estadoChamados = "erro";
+            renderizarHospitais(agruparHospitais([]), 0);
+        }
+    } finally {
+        botao.disabled = false;
     }
 }
 
@@ -672,6 +684,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("period-select").addEventListener("change", renderizarPainel);
     document.getElementById("hospital-filter").addEventListener("change", renderizarPainel);
     document.getElementById("employee-sort").addEventListener("change", renderizarPainel);
+    document.getElementById("refresh-jira").addEventListener("click", () => consultarChamadosEmpresa(true));
     renderizarPainel();
     carregarLocaisEmpresa();
     carregarAlocacoes();
