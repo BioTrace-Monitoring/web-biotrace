@@ -3,6 +3,11 @@ let funcionarioSelecionadoId = null;
 let chamadoSelecionadoId = null;
 let mapa = null;
 let marcadores = [];
+let linhaTrajeto = null;
+let funcionariosCadastrados = [];
+const trajetos = new Map();
+const filaTrajetos = [];
+let consultasTrajeto = 0;
 let limites = { eficiente: 180, intermediario: 360 };
 let locaisEmpresa = null;
 let estadoChamados = "carregando";
@@ -14,7 +19,7 @@ function mediana(valores) {
     const meio = Math.floor(ordenados.length / 2);
     return ordenados.length % 2
         ? ordenados[meio]
-        : Math.round((ordenados[meio - 1] + ordenados[meio]) / 2);
+        : (ordenados[meio - 1] + ordenados[meio]) / 2;
 }
 
 function classificacao(tempo) {
@@ -53,8 +58,125 @@ function normalizarNomeHospital(nome) {
     return (nome ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
 
-function dataDoChamado(chamado) {
-    return chamado.resolvidoEm ?? chamado.criadoEm ?? chamado.inicioAtendimento;
+function partesNomeFuncionario(nome) {
+    return (nome ?? "").normalize("NFD").replace(/\p{M}/gu, "")
+        .toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function mesmoNomeFuncionario(a, b) {
+    const primeiro = partesNomeFuncionario(a);
+    const segundo = partesNomeFuncionario(b);
+    if (!primeiro.length || !segundo.length) return false;
+    if (primeiro.join(" ") === segundo.join(" ")) return true;
+
+    const [curto, longo] = primeiro.length <= segundo.length ? [primeiro, segundo] : [segundo, primeiro];
+    return new Set(curto).size >= 2 &&
+        (curto.length === longo.length || curto[0] === longo[0]) &&
+        curto.every(parte => longo.includes(parte));
+}
+
+function obterBaseFuncionario(funcionario) {
+    if (!funcionario) return undefined;
+    if (funcionario.baseId != null) return obterLocal("bases", funcionario.baseId);
+    const cadastrados = funcionariosCadastrados.filter(item => mesmoNomeFuncionario(item.nome, funcionario.nome));
+    if (cadastrados.length !== 1) return undefined;
+
+    const [cadastro] = cadastrados;
+    const contasJira = funcionarios.filter(item => mesmoNomeFuncionario(item.nome, cadastro.nome));
+    return contasJira.length === 1 ? obterLocal("bases", cadastro.baseId) : undefined;
+}
+
+function obterLocaisTrajeto(chamado, funcionario) {
+    const base = chamado?.baseId == null ? obterBaseFuncionario(funcionario) : obterLocal("bases", chamado.baseId);
+    const nome = normalizarNomeHospital(chamado?.nomeHospital);
+    const hospitais = nome ? locaisEmpresa?.hospitais.filter(item => normalizarNomeHospital(item.nome) === nome) : [];
+    const hospital = hospitais?.length === 1 ? hospitais[0] : undefined;
+    return {
+        base, hospital,
+        chave: temCoordenadas(base) && temCoordenadas(hospital) ? `${base.id}/${hospital.id}` : null
+    };
+}
+
+function temCoordenadas(local) {
+    return Number.isFinite(local?.latitude) && Math.abs(local.latitude) <= 90 &&
+        Number.isFinite(local.longitude) && Math.abs(local.longitude) <= 180;
+}
+
+function obterTempoTotal(chamado) {
+    const intervalo = (Date.parse(chamado.resolvidoEm) - Date.parse(chamado.inicioAtendimento)) / 60000;
+    return Number.isFinite(intervalo) && intervalo >= 0 ? intervalo : null;
+}
+
+function obterTempos(chamado, funcionario) {
+    const { chave } = obterLocaisTrajeto(chamado, funcionario);
+    const trajeto = trajetos.get(chave);
+    const deslocamento = trajeto?.rota ? trajeto.rota.duracaoSegundos / 60 : null;
+    const total = obterTempoTotal(chamado);
+    const noLocal = total !== null && Number.isFinite(deslocamento) && total >= deslocamento
+        ? total - deslocamento : null;
+    return { deslocamento, noLocal, total };
+}
+
+function resumirAtendimentos(tempos) {
+    const noLocal = tempos.map(tempo => tempo.noLocal).filter(Number.isFinite);
+    const totais = tempos.map(tempo => tempo.total).filter(Number.isFinite);
+    const usarNoLocal = totais.length > 0 && noLocal.length === totais.length;
+    const valores = usarNoLocal ? noLocal : totais;
+    return {
+        tempo: mediana(valores),
+        quantidade: valores.length,
+        comTempoTotal: totais.length,
+        comTempoNoLocal: noLocal.length,
+        noLocal: usarNoLocal
+    };
+}
+
+function calcularMedianasDosTecnicos(temposPorTecnico, campo) {
+    return temposPorTecnico.map(tempos => mediana(tempos.map(tempo => tempo[campo]))).filter(Number.isFinite);
+}
+
+function resumirEquipe(temposPorTecnico) {
+    const cobertura = resumirAtendimentos(temposPorTecnico.flat());
+    const campo = cobertura.noLocal ? "noLocal" : "total";
+    const medianas = calcularMedianasDosTecnicos(temposPorTecnico, campo);
+    return { ...cobertura, tempo: mediana(medianas), tecnicos: medianas.length };
+}
+
+function enfileirarTrajeto(chave, prioridade = false) {
+    if (!chave) return;
+    if (trajetos.has(chave)) {
+        const indice = prioridade ? filaTrajetos.indexOf(chave) : -1;
+        if (indice > 0) filaTrajetos.unshift(...filaTrajetos.splice(indice, 1));
+        return;
+    }
+    trajetos.set(chave, {});
+    if (prioridade) filaTrajetos.unshift(chave);
+    else filaTrajetos.push(chave);
+}
+
+function processarTrajetos() {
+    while (consultasTrajeto < 3 && filaTrajetos.length) {
+        const chave = filaTrajetos.shift();
+        consultasTrajeto++;
+        carregarTrajeto(chave);
+    }
+}
+
+async function carregarTrajeto(chave) {
+    try {
+        const token = localStorage.getItem("token");
+        const resposta = await fetch(`/mapa/trajeto/${chave}`, {
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
+        });
+        const dados = await resposta.json();
+        if (!resposta.ok) throw new Error(dados.mensagem || "Trajeto indisponível.");
+        trajetos.set(chave, { rota: dados });
+    } catch (erro) {
+        trajetos.set(chave, { erro: erro.message });
+    } finally {
+        consultasTrajeto--;
+        renderizarPainel();
+    }
 }
 
 function obterChamadosFuncionario(funcionario, meses, hospital = "") {
@@ -68,11 +190,11 @@ function obterChamadosFuncionario(funcionario, meses, hospital = "") {
 
     return (funcionario?.chamados ?? [])
         .filter(chamado => {
-            const data = Date.parse(dataDoChamado(chamado));
+            const data = Date.parse(chamado.resolvidoEm);
             return data >= limite.getTime() && data <= hoje.getTime() &&
                 (!hospital || normalizarNomeHospital(chamado.nomeHospital) === hospital);
         })
-        .sort((a, b) => Date.parse(dataDoChamado(b)) - Date.parse(dataDoChamado(a)));
+        .sort((a, b) => Date.parse(b.resolvidoEm) - Date.parse(a.resolvidoEm));
 }
 
 function formatarMinutos(tempo) {
@@ -94,59 +216,125 @@ function criarOpcao(tipo, titulo, descricao, tempo, selecionado, selecionar) {
     return botao;
 }
 
-function renderizarFuncionarios() {
-    const meses = document.getElementById("period-select").value;
-    const ordem = document.getElementById("employee-sort").value;
-    const hospital = document.getElementById("hospital-filter").value;
-    const funcionarioMedianas = funcionarios.map(funcionario => {
-        const chamados = obterChamadosFuncionario(funcionario, meses, hospital);
-        return { funcionario, tempo: mediana(chamados.map(chamado => chamado.tempoAtendimento)) };
-    }).sort((a, b) => {
-        if (a.tempo === null || b.tempo === null) return Number(a.tempo === null) - Number(b.tempo === null);
-        return ordem === "asc" ? a.tempo - b.tempo : b.tempo - a.tempo;
-    });
-
-    document.getElementById("employee-list").replaceChildren(...funcionarioMedianas.map(({ funcionario, tempo }) =>
-        criarOpcao("employee-option", `${funcionario.nome} · ${formatarMinutos(tempo)}`,
-            funcionario.cargo || "Cargo indisponível", tempo, funcionario.id === funcionarioSelecionadoId, () => {
+function renderizarFuncionarios(tecnicos) {
+    const lista = document.getElementById("employee-list");
+    lista.replaceChildren(...tecnicos.map(({ funcionario, resumo }) =>
+        criarOpcao("employee-option", `${funcionario.nome} · ${formatarMinutos(resumo.tempo)}`,
+            [funcionario.cargo, "Tempo no local"].filter(Boolean).join(" · "),
+            resumo.tempo, funcionario.id === funcionarioSelecionadoId, () => {
                 funcionarioSelecionadoId = funcionario.id;
                 chamadoSelecionadoId = null;
                 document.getElementById("call-list").scrollTop = 0;
                 renderizarPainel();
             })
     ));
+    if (!tecnicos.length && estadoChamados === "pronto") {
+        lista.textContent = consultasTrajeto
+            ? "Calculando tempos no local…"
+            : "Nenhum técnico com mediana no local para estes filtros.";
+    }
 }
 
-function renderizarMetricaAtendimento(id, tempo, quantidade) {
+function exibirTempoClassificado(id, tempo) {
     const metrica = document.getElementById(id);
     const cores = { efficient: "green-text", intermediate: "orange-text", inefficient: "red-text" };
     metrica.textContent = formatarMinutos(tempo);
     metrica.className = `metric-value ${cores[classificacao(tempo)] || ""}`;
-    document.getElementById(`${id}-note`).textContent = quantidade
-        ? `${quantidade} ${quantidade === 1 ? "chamado com duração válida" : "chamados com duração válida"}`
+}
+
+function renderizarMetricaAtendimento(id, grupo, { tempo, quantidade, comTempoTotal, comTempoNoLocal, noLocal, tecnicos }) {
+    document.getElementById(`${id}-label`).textContent = quantidade && !noLocal
+        ? `Mediana do tempo total ${grupo}` : `Mediana no local ${grupo}`;
+    exibirTempoClassificado(id, tempo);
+    const nota = document.getElementById(`${id}-note`);
+    nota.textContent = quantidade
+        ? (noLocal ? `${quantidade} ${quantidade === 1 ? "chamado" : "chamados"} com tempo no local` :
+            `Inclui deslocamento · ${comTempoNoLocal} de ${comTempoTotal} com estimativa no local`)
         : "Sem chamados com duração válida no período";
+    if (tecnicos) {
+        nota.textContent = `${tecnicos} ${tecnicos === 1 ? "técnico" : "técnicos"} · ${nota.textContent}`;
+    }
+}
+
+function renderizarDiferencaEquipe(temposFuncionario, temposPorTecnico, usarNoLocal) {
+    const campo = usarNoLocal ? "noLocal" : "total";
+    const tempoEquipe = mediana(calcularMedianasDosTecnicos(temposPorTecnico, campo));
+    const tempoFuncionario = mediana(temposFuncionario.map(tempo => tempo[campo]));
+    const temComparacao = tempoEquipe !== null && tempoFuncionario !== null;
+    const diferenca = temComparacao ? Math.round(tempoFuncionario - tempoEquipe) : 0;
+    const valor = document.getElementById("metric-difference");
+    valor.textContent = temComparacao ? formatarMinutos(Math.abs(diferenca)) : "—";
+    valor.className = `metric-value ${diferenca < 0 ? "green-text" : diferenca > 0 ? "red-text" : ""}`;
+    let nota = "Sem dados para comparar";
+    if (temComparacao) {
+        const comparacao = diferenca < 0 ? "Abaixo da equipe" : diferenca > 0 ? "Acima da equipe" : "Igual à equipe";
+        nota = `${comparacao} · ${usarNoLocal ? "Tempo no local" : "Tempo total"}`;
+    }
+    document.getElementById("metric-difference-note").textContent = nota;
+}
+
+function renderizarAtendimentoMaisDemorado(chamados, tempos, noLocal) {
+    const campo = noLocal ? "noLocal" : "total";
+    let maiorTempo = null;
+    let maisDemorado = null;
+    tempos.forEach((tempo, indice) => {
+        const duracao = tempo[campo];
+        if (Number.isFinite(duracao) && (maiorTempo === null || duracao > maiorTempo)) {
+            maiorTempo = duracao;
+            maisDemorado = chamados[indice];
+        }
+    });
+
+    exibirTempoClassificado("metric-longest", maiorTempo);
+    document.getElementById("metric-longest-note").textContent = maisDemorado
+        ? [noLocal ? "Tempo no local" : "Tempo total", maisDemorado.id, maisDemorado.nomeHospital ?? "Hospital não informado"].join(" · ")
+        : "Sem chamados com duração válida";
+    const botao = document.getElementById("metric-longest-button");
+    botao.disabled = !maisDemorado;
+    botao.onclick = maisDemorado ? () => {
+        chamadoSelecionadoId = maisDemorado.id;
+        renderizarPainel();
+        const selecionado = document.querySelector("#call-list .selected");
+        selecionado?.focus({ preventScroll: true });
+        selecionado?.scrollIntoView({ block: "nearest" });
+    } : null;
 }
 
 function renderizarPainel() {
-    const funcionario = obterFuncionario();
-    const base = obterLocal("bases", funcionario?.baseId);
     const meses = document.getElementById("period-select").value;
     const chamadosEquipe = funcionarios.flatMap(item => obterChamadosFuncionario(item, meses));
     const hospitais = agruparHospitais(chamadosEquipe);
     const filtro = atualizarFiltroHospital(hospitais);
-    const chamados = obterChamadosFuncionario(funcionario, meses, filtro);
+    const tecnicos = funcionarios.map(funcionario => {
+        const chamados = obterChamadosFuncionario(funcionario, meses, filtro)
+            .filter(chamado => obterTempoTotal(chamado) !== null);
+        const tempos = chamados.map(chamado => {
+            enfileirarTrajeto(obterLocaisTrajeto(chamado, funcionario).chave);
+            return obterTempos(chamado, funcionario);
+        });
+        return { funcionario, chamados, tempos, resumo: resumirAtendimentos(tempos) };
+    });
+    const ordem = document.getElementById("employee-sort").value;
+    const visiveis = tecnicos.filter(({ resumo }) => resumo.noLocal).sort((a, b) =>
+        ordem === "asc" ? a.resumo.tempo - b.resumo.tempo : b.resumo.tempo - a.resumo.tempo
+    );
+    const selecionado = visiveis.find(({ funcionario }) => funcionario.id === funcionarioSelecionadoId) ?? visiveis[0];
+    const funcionario = selecionado?.funcionario;
+    const base = obterBaseFuncionario(funcionario);
+    if (funcionarioSelecionadoId !== (funcionario?.id ?? null)) chamadoSelecionadoId = null;
+    funcionarioSelecionadoId = funcionario?.id ?? null;
+    const chamados = selecionado?.chamados ?? [];
     const chamadoAtual = chamados.find(chamado => chamado.id === chamadoSelecionadoId) || chamados[0];
     chamadoSelecionadoId = chamadoAtual?.id ?? null;
 
-    const temposFuncionario = chamados.map(chamado => chamado.tempoAtendimento).filter(Number.isFinite);
-    const atendimentoMediano = mediana(temposFuncionario);
-    const deslocamentoMediano = mediana(chamados.map(chamado => chamado.deslocamento));
-    const temposEquipe = chamadosEquipe
-        .filter(chamado => !filtro || normalizarNomeHospital(chamado.nomeHospital) === filtro)
-        .map(chamado => chamado.tempoAtendimento).filter(Number.isFinite);
-    const mediaEquipe = temposEquipe.length
-        ? temposEquipe.reduce((total, tempo) => total + tempo, 0) / temposEquipe.length
-        : null;
+    if (chamadoAtual) enfileirarTrajeto(obterLocaisTrajeto(chamadoAtual, funcionario).chave, true);
+    processarTrajetos();
+
+    const temposFuncionario = selecionado?.tempos ?? [];
+    const resumoFuncionario = selecionado?.resumo ?? resumirAtendimentos([]);
+    const temposPorTecnico = tecnicos.map(({ tempos }) => tempos);
+    const resumoEquipe = resumirEquipe(temposPorTecnico);
+    const atendimentoMediano = resumoFuncionario.tempo;
 
     document.getElementById("page-title").textContent = funcionario?.nome ?? "Eficiência de chamados";
     document.getElementById("profile-initials").textContent = funcionario ? iniciais(funcionario.nome) : "—";
@@ -155,17 +343,14 @@ function renderizarPainel() {
     document.getElementById("profile-status").textContent = rotuloClassificacao(atendimentoMediano);
     document.getElementById("profile-status").className = `status-pill ${classificacao(atendimentoMediano)}`;
 
-    renderizarMetricaAtendimento("metric-time", atendimentoMediano, temposFuncionario.length);
-    renderizarMetricaAtendimento("metric-team", mediaEquipe, temposEquipe.length);
-    document.getElementById("metric-distance").textContent = formatarMinutos(deslocamentoMediano);
-    document.getElementById("metric-distance-note").textContent = deslocamentoMediano === null
-        ? "Sem estimativas no período" : "Estimativa de viagem no período";
-    document.getElementById("metric-calls").textContent = String(chamados.length);
+    renderizarMetricaAtendimento("metric-time", "do técnico", resumoFuncionario);
+    renderizarMetricaAtendimento("metric-team", "da equipe", resumoEquipe);
+    renderizarDiferencaEquipe(temposFuncionario, temposPorTecnico, resumoFuncionario.noLocal && resumoEquipe.noLocal);
+    renderizarAtendimentoMaisDemorado(chamados, temposFuncionario, resumoFuncionario.noLocal);
     document.getElementById("history-count").textContent = String(chamados.length);
 
-    renderizarChamados(chamados);
-    renderizarCriterios();
-    renderizarFuncionarios();
+    renderizarChamados(chamados, funcionario);
+    renderizarFuncionarios(visiveis);
     renderizarHospitais(hospitais, chamadosEquipe.length);
     if (locaisEmpresa) renderizarMapa(chamadoAtual, funcionario);
 }
@@ -219,24 +404,25 @@ function renderizarHospitais(hospitais, total) {
     }));
 }
 
-function renderizarChamados(chamados) {
+function renderizarChamados(chamados, funcionario) {
     const lista = document.getElementById("call-list");
     const posicaoDaRolagem = lista.scrollTop;
     lista.replaceChildren(...chamados.map(chamado => {
         const titulo = [chamado.id, chamado.equipamento].filter(Boolean).join(" · ");
-        const atendimento = chamado.tempoAtendimento === null
-            ? "Início do atendimento indisponível" : `Atendimento: ${formatarMinutos(chamado.tempoAtendimento)}`;
-        const descricao = [chamado.nomeHospital ?? "Hospital não informado", formatarData(dataDoChamado(chamado)),
-            chamado.status,
-            atendimento, chamado.tempoAjustado === null ? null :
-                `Ajustado: ${formatarMinutos(chamado.tempoAjustado)}`].filter(Boolean).join(" · ");
-        return criarOpcao("call-option", titulo, descricao, chamado.tempoAtendimento,
+        const { noLocal, total } = obterTempos(chamado, funcionario);
+        const tempo = noLocal ?? total;
+        const rotuloTempo = noLocal !== null ? "No local" : "Tempo total";
+        const descricao = [chamado.nomeHospital ?? "Hospital não informado", formatarData(chamado.resolvidoEm),
+            chamado.status, `${rotuloTempo}: ${formatarMinutos(tempo)}`].filter(Boolean).join(" · ");
+        return criarOpcao("call-option", titulo, descricao, tempo,
             chamado.id === chamadoSelecionadoId, () => {
                 chamadoSelecionadoId = chamado.id;
                 renderizarPainel();
             });
     }));
-    if (!chamados.length && obterFuncionario()) lista.textContent = "Nenhum chamado para os filtros selecionados.";
+    if (!chamados.length && obterFuncionario()) {
+        lista.textContent = "Nenhum chamado com tempo total válido para os filtros selecionados.";
+    }
     lista.scrollTop = posicaoDaRolagem;
 }
 
@@ -326,6 +512,25 @@ async function carregarLocaisEmpresa() {
     }
 }
 
+async function carregarAlocacoes() {
+    const empresa = Number(localStorage.getItem("FK_EMPRESA"));
+    const token = localStorage.getItem("token");
+    if (!Number.isSafeInteger(empresa) || empresa <= 0 || !token) return;
+
+    try {
+        const resposta = await fetch(`/bases/${empresa}/funcionarios`, {
+            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
+        });
+        if (!resposta.ok) return;
+        const dados = await resposta.json();
+        if (!Array.isArray(dados)) return;
+        funcionariosCadastrados = dados;
+        renderizarPainel();
+    } catch {
+        // A base informada pelo chamado ou pelo Jira ainda pode ser usada.
+    }
+}
+
 function renderizarMapa(chamado, funcionario) {
     inicializarMapa();
     if (!mapa) {
@@ -335,33 +540,44 @@ function renderizarMapa(chamado, funcionario) {
 
     marcadores.forEach(marcador => marcador.remove());
     marcadores = [];
+    linhaTrajeto?.remove();
+    linhaTrajeto = null;
 
-    const base = obterLocal("bases", chamado?.baseId ?? funcionario?.baseId);
+    const { base, hospital, chave } = obterLocaisTrajeto(chamado, funcionario);
+    const trajeto = trajetos.get(chave);
     const locais = [...locaisEmpresa.bases, ...locaisEmpresa.hospitais];
-    const localizacoesValidas = locais.filter(local =>
-        Number.isFinite(local.latitude) && Math.abs(local.latitude) <= 90 &&
-        Number.isFinite(local.longitude) && Math.abs(local.longitude) <= 180
-    );
+    const localizacoesValidas = locais.filter(temCoordenadas);
 
     for (const local of localizacoesValidas) {
         criarMarcador(local.latitude, local.longitude, local.tipo,
             local.tipo === "base" ? "B" : "H", local.nome);
     }
-    if (marcadores.length) {
+    if (trajeto?.rota) {
+        linhaTrajeto = L.geoJSON(trajeto.rota.geometria, { style: { color: "#7344ae", weight: 5 } }).addTo(mapa);
+        mapa.fitBounds(linhaTrajeto.getBounds(), { padding: [24, 24], maxZoom: 15 });
+    } else if (chave) {
+        mapa.fitBounds([[base.latitude, base.longitude], [hospital.latitude, hospital.longitude]],
+            { padding: [24, 24], maxZoom: 15 });
+    } else if (marcadores.length) {
         mapa.fitBounds(L.featureGroup(marcadores).getBounds(), { padding: [24, 24], maxZoom: 15 });
     } else {
         mapa.setView([-23.568, -46.672], 12);
     }
 
     document.getElementById("route-summary").textContent = chamado
-        ? `${base?.nome ?? "Base indisponível"} → ${chamado.nomeHospital ?? "Hospital não informado"}`
+        ? `${base?.nome ?? "Base indisponível"} → ${hospital?.nome ?? chamado.nomeHospital ?? "Hospital não informado"}`
         : `Bases e hospitais da empresa ${locaisEmpresa.empresaId}`;
+    const deslocamento = chamado ? obterTempos(chamado, funcionario).deslocamento : null;
     document.getElementById("route-estimate-title").textContent = chamado
-        ? (chamado.deslocamento === null ? "Deslocamento sem estimativa" :
-            `Deslocamento estimado: ${formatarMinutos(chamado.deslocamento)}`)
+        ? (Number.isFinite(deslocamento) ? `Deslocamento estimado: ${formatarMinutos(deslocamento)}` :
+            "Deslocamento sem estimativa")
         : `${localizacoesValidas.length} locais com coordenadas`;
-    document.getElementById("route-status").textContent = locais.length > localizacoesValidas.length
-        ? "Alguns locais estão sem coordenadas." : "";
+    let status = locais.length > localizacoesValidas.length ? "Alguns locais estão sem coordenadas." : "";
+    if (chamado && !base) status = "Não foi encontrada uma base para o responsável. Confira o nome e a alocação dele no cadastro.";
+    else if (chamado && !hospital) status = "O hospital do chamado precisa corresponder a um hospital cadastrado.";
+    else if (chamado && !chave) status = "Faltam coordenadas para a base ou o hospital deste chamado.";
+    if (trajeto && !trajeto.rota) status = trajeto.erro ?? "Calculando trajeto viário…";
+    document.getElementById("route-status").textContent = status;
 }
 
 function configurarCriterios() {
@@ -416,24 +632,6 @@ function configurarCriterios() {
     });
 }
 
-function configurarConta() {
-    const nome = (localStorage.getItem("NOME_USUARIO") || "").trim() || "Usuário BioTrace";
-    const email = localStorage.getItem("EMAIL_USUARIO") || "usuario@biotrace.com";
-    const partes = nome.split(/\s+/).filter(Boolean);
-    const iniciaisConta = partes.length > 1
-        ? partes[0][0] + partes[partes.length - 1][0]
-        : (partes[0] || "BT").slice(0, 2);
-
-    document.querySelector(".account-copy strong").textContent = nome;
-    document.querySelector(".account-copy span").textContent = email;
-    document.querySelector(".avatar-small").textContent = iniciaisConta.toUpperCase();
-    document.querySelector(".logout-button").addEventListener("click", () => {
-        sessionStorage.clear();
-        localStorage.clear();
-        window.location.href = "../login.html";
-    });
-}
-
 async function consultarChamadosEmpresa() {
     const status = document.getElementById("chamados-api-status");
     const idEmpresa = Number(localStorage.getItem("FK_EMPRESA"));
@@ -459,11 +657,6 @@ async function consultarChamadosEmpresa() {
         }
         funcionarios = dados.funcionarios;
         estadoChamados = "pronto";
-        const meses = document.getElementById("period-select").value;
-        const funcionarioComDuracao = funcionarios.find(funcionario =>
-            obterChamadosFuncionario(funcionario, meses).some(chamado => Number.isFinite(chamado.tempoAtendimento))
-        );
-        funcionarioSelecionadoId = (funcionarioComDuracao ?? funcionarios[0])?.id ?? null;
         renderizarPainel();
         status.textContent = funcionarios.length ? "" : "Nenhum funcionário recebido para esta empresa.";
     } catch (erro) {
@@ -474,12 +667,13 @@ async function consultarChamadosEmpresa() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    configurarConta();
     configurarCriterios();
+    renderizarCriterios();
     document.getElementById("period-select").addEventListener("change", renderizarPainel);
     document.getElementById("hospital-filter").addEventListener("change", renderizarPainel);
-    document.getElementById("employee-sort").addEventListener("change", renderizarFuncionarios);
+    document.getElementById("employee-sort").addEventListener("change", renderizarPainel);
     renderizarPainel();
     carregarLocaisEmpresa();
+    carregarAlocacoes();
     consultarChamadosEmpresa();
 });
