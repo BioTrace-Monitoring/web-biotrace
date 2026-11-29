@@ -90,7 +90,16 @@ async function listarChamados(req, res) {
             signal: AbortSignal.timeout(15000)
         });
         if (!resposta.ok) {
-            console.error("A API Java de chamados retornou HTTP", resposta.status);
+            console.error("A API Java de chamados retornou HTTP", resposta.status, "para a empresa", idEmpresa);
+            if (resposta.status === 404) {
+                var falha = await resposta.json().catch(() => null);
+                if (falha?.codigo === "JIRA_EMPRESA_NAO_CONFIGURADA") {
+                    return res.status(404).json({
+                        codigo: "JIRA_EMPRESA_NAO_CONFIGURADA",
+                        mensagem: `A empresa ${idEmpresa} não possui integração com o Jira configurada.`
+                    });
+                }
+            }
             return res.status(502).json({ mensagem: "A API Java não conseguiu retornar os chamados." });
         }
 

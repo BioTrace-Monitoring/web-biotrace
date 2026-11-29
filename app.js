@@ -40,6 +40,11 @@ app.use(express.json());
 // Interpreta requisições com corpo em formato de formulário HTML
 app.use(express.urlencoded({ extended: false }));
 
+// Mantém funcionando os links com o nome anterior da página.
+app.get("/painel_cliente/dash-eficencia-chamados.html", (req, res) => {
+    res.redirect("/painel_cliente/dash-eficiencia-chamados.html");
+});
+
 // Serve arquivos estáticos (HTML, CSS, JS, imagens) da pasta /public
 app.use(express.static(path.join(__dirname, "public")));
 
