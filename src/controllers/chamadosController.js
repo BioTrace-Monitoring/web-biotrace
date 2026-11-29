@@ -1,5 +1,6 @@
 function normalizarDados(dados, idEmpresa) {
-    if (dados?.empresaId !== idEmpresa || !Array.isArray(dados.funcionarios)) {
+    if (!Array.isArray(dados?.funcionarios) ||
+        (dados.empresaId != null && dados.empresaId !== idEmpresa)) {
         throw new Error("Resposta incompatível com o contrato da API Java.");
     }
 
@@ -57,13 +58,24 @@ async function listarChamados(req, res) {
         return res.status(403).json({ mensagem: "A empresa não corresponde à sua sessão." });
     }
 
+    var empresaIntegrada = Number(process.env.JAVA_CHAMADOS_EMPRESA_ID);
+    if (!Number.isSafeInteger(empresaIntegrada) || empresaIntegrada <= 0) {
+        return res.status(503).json({ mensagem: "A empresa da integração com o Jira não está configurada." });
+    }
+    if (idEmpresa !== empresaIntegrada) {
+        return res.status(404).json({
+            codigo: "JIRA_EMPRESA_NAO_CONFIGURADA",
+            mensagem: `A empresa ${idEmpresa} não possui integração com o Jira configurada.`
+        });
+    }
+
     var endereco = process.env.JAVA_CHAMADOS_URL;
     var url;
     try {
-        if (!endereco?.includes("{idEmpresa}")) {
-            throw new Error("Endereço da API Java incompleto.");
+        if (!endereco || endereco.includes("{idEmpresa}")) {
+            throw new Error("Informe a URL fixa da API Java.");
         }
-        url = new URL(endereco.replaceAll("{idEmpresa}", String(idEmpresa)));
+        url = new URL(endereco);
         if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
             throw new Error("Protocolo inválido.");
         }
