@@ -1,5 +1,5 @@
 .base-page { padding: 24px clamp(16px, 3vw, 36px); }
-.base-layout { display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); align-items: start; gap: 16px; }
+.base-layout { --altura-mapa: clamp(250px, 45vh, 440px); display: grid; grid-template-columns: minmax(280px, .8fr) minmax(0, 1.2fr); align-items: start; gap: 16px; }
 .base-coluna { display: grid; gap: 16px; min-width: 0; }
 .base-card { min-width: 0; padding: 18px; }
 .base-card h2 { margin-bottom: 12px; font-size: 14px; }
@@ -13,12 +13,19 @@
 .base-atual, .base-status { margin: 0; color: #605d73; line-height: 1.5; }
 .base-status:empty, .base-atual:empty { display: none; }
 .base-status.base-erro { color: var(--red); }
-.base-mapa { height: clamp(250px, 45vh, 440px); }
+.base-mapa { min-height: 0; height: var(--altura-mapa); }
+.base-layout-realocacao { align-items: stretch; }
+.base-layout-realocacao > .base-form { grid-column: 1 / -1; }
+.base-alocacoes { display: flex; min-height: 0; flex-direction: column; }
+.base-alocacoes .base-lista { min-height: 0; flex: 1; align-content: start; overflow-y: auto; contain: size; }
 .base-mapa + .base-status { margin-top: 10px; }
 .base-lista { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .base-lista li { display: grid; gap: 4px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; }
 .base-lista li span { color: #605d73; }
+.base-resumo { margin-top: 18px; }
+.base-resumo li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
 
 @media (max-width: 940px) {
   .base-layout { grid-template-columns: minmax(0, 1fr); }
+  .base-alocacoes .base-lista { max-height: var(--altura-mapa); flex: auto; contain: none; }
 }

@@ -25,10 +25,11 @@ function normalizarDados(dados, idEmpresa) {
 
 function normalizarChamado(chamado) {
     var resolvido = Date.parse(chamado?.resolvidoEm);
-    if (!chamado?.id || !Number.isFinite(resolvido)) {
+    if (!chamado?.id || (chamado.resolvidoEm != null && !Number.isFinite(resolvido))) {
         throw new Error("Chamado inválido na resposta da API Java.");
     }
 
+    var criado = Date.parse(chamado.criadoEm);
     var inicio = Date.parse(chamado.inicioAtendimento);
     var duracao = Number.isFinite(inicio) && resolvido >= inicio
         ? (resolvido - inicio) / 60000 : null;
@@ -38,10 +39,12 @@ function normalizarChamado(chamado) {
     return {
         id: String(chamado.id),
         equipamento: chamado.equipamento ?? null,
-        hospitalId: chamado.hospitalId ?? null,
+        nomeHospital: typeof chamado.nomeHospital === "string" ? chamado.nomeHospital.trim() || null : null,
+        status: chamado.status ?? null,
+        criadoEm: Number.isFinite(criado) ? new Date(criado).toISOString() : null,
         baseId: chamado.baseId ?? null,
         inicioAtendimento: Number.isFinite(inicio) ? new Date(inicio).toISOString() : null,
-        resolvidoEm: new Date(resolvido).toISOString(),
+        resolvidoEm: Number.isFinite(resolvido) ? new Date(resolvido).toISOString() : null,
         tempoAtendimento: duracao === null ? null : Math.round(duracao),
         deslocamento,
         tempoAjustado: duracao !== null && deslocamento !== null && duracao >= deslocamento

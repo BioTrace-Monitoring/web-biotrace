@@ -46,6 +46,9 @@ app.get("/painel_cliente/dash-eficencia-chamados.html", (req, res) => {
 });
 
 // Serve arquivos estáticos (HTML, CSS, JS, imagens) da pasta /public
+app.get("/painel_cliente/realocar-funcionarios", (req, res) => {
+    res.redirect("/painel_cliente/realocar-funcionarios.html");
+});
 app.use(express.static(path.join(__dirname, "public")));
 
 // Cada rota é montada em um prefixo de URL correspondente ao seu módulo

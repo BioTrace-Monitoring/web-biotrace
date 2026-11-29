@@ -14,7 +14,10 @@ async function buscarEmpresaDoUsuario(idUsuario) {
 
 async function listarLocais(idEmpresa, somenteBases = false) {
     var basesSql = `
-        SELECT 'base' AS tipo, id_base AS id, nome_base AS nome, cep, numero
+        SELECT 'base' AS tipo, id_base AS id,
+               CONVERT(nome_base USING utf8mb4) COLLATE utf8mb4_unicode_ci AS nome,
+               CONVERT(cep USING utf8mb4) COLLATE utf8mb4_unicode_ci AS cep,
+               CONVERT(numero USING utf8mb4) COLLATE utf8mb4_unicode_ci AS numero
         FROM base
         WHERE fk_empresa = ?
     `;
@@ -22,7 +25,10 @@ async function listarLocais(idEmpresa, somenteBases = false) {
     if (somenteBases) return database.executar(basesSql + " ORDER BY nome, id;", [idEmpresa]);
 
     var hospitaisSql = `
-        SELECT 'hospital' AS tipo, h.id_hospital AS id, h.nome_hospital AS nome, h.cep, h.numero
+        SELECT 'hospital' AS tipo, h.id_hospital AS id,
+               CONVERT(h.nome_hospital USING utf8mb4) COLLATE utf8mb4_unicode_ci AS nome,
+               CONVERT(h.cep USING utf8mb4) COLLATE utf8mb4_unicode_ci AS cep,
+               CONVERT(h.numero USING utf8mb4) COLLATE utf8mb4_unicode_ci AS numero
         FROM hospital h
     `;
     var locaisSql = basesSql + " UNION ALL " + hospitaisSql;

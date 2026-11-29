@@ -9,7 +9,10 @@ const usuario = Number(localStorage.getItem("ID_USUARIO"));
 const token = localStorage.getItem("token");
 
 let bases = [];
+let hospitais = [];
 let funcionarios = [];
+let basesCarregadas = false;
+let funcionariosCarregados = false;
 let mapa;
 let marcadores;
 let salvando = false;
@@ -46,22 +49,35 @@ function renderizarMapa() {
     }
     marcadores.clearLayers();
     const selecionada = realocacao?.elements.baseId.value;
-    for (const base of bases) {
-        if (!Number.isFinite(base.latitude) || Math.abs(base.latitude) > 90 ||
-            !Number.isFinite(base.longitude) || Math.abs(base.longitude) > 180) continue;
+    const locais = [...bases, ...hospitais];
+    for (const local of locais) {
+        if (!Number.isFinite(local.latitude) || Math.abs(local.latitude) > 90 ||
+            !Number.isFinite(local.longitude) || Math.abs(local.longitude) > 180) continue;
 
-        const posicao = [base.latitude, base.longitude];
+        const ehBase = local.tipo === "base";
+        const tipo = ehBase ? "base" : "hospital";
+        const icon = L.divIcon({
+            className: "",
+            html: `<div class="leaflet-location-marker ${tipo}-marker"><span>${ehBase ? "B" : "H"}</span></div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 28]
+        });
         const popup = document.createElement("span");
-        popup.textContent = base.nome;
-        const marcador = L.marker(posicao).bindPopup(popup).addTo(marcadores);
-        if (String(base.id) === selecionada) marcador.openPopup();
+        popup.textContent = local.nome;
+        const marcador = L.marker([local.latitude, local.longitude], { icon }).bindPopup(popup).addTo(marcadores);
+        if (ehBase && String(local.id) === selecionada) marcador.openPopup();
     }
 
     const quantidade = marcadores.getLayers().length;
     if (quantidade) mapa.fitBounds(marcadores.getBounds(), { padding: [24, 24], maxZoom: 15 });
-    const semCoordenadas = bases.length - quantidade;
-    mostrarStatus(statusMapa, bases.length
-        ? `${quantidade} de ${bases.length} bases no mapa.${semCoordenadas ? " Alguns endereços estão sem coordenadas." : ""}`
+    if (realocacao) {
+        mostrarStatus(statusMapa, locais.length
+            ? (quantidade < locais.length ? "Alguns endereços estão sem coordenadas." : "")
+            : "Nenhuma base ou hospital cadastrado.");
+        return;
+    }
+    mostrarStatus(statusMapa, locais.length
+        ? `${quantidade} de ${locais.length} bases no mapa.${quantidade < locais.length ? " Alguns endereços estão sem coordenadas." : ""}`
         : "Nenhuma base cadastrada para esta empresa.");
 }
 
@@ -100,31 +116,82 @@ function atualizarRealocacao() {
 }
 
 async function carregarBases() {
-    mostrarStatus(statusMapa, "Carregando bases da empresa…");
+    mostrarStatus(statusMapa, realocacao ? "Carregando locais da empresa…" : "Carregando bases da empresa…");
     try {
-        const resultado = await requisitar(`/mapa/locais/${usuario}?tipo=base`);
-        if (resultado.empresaId !== empresa || !Array.isArray(resultado.bases)) {
-            throw new Error("Resposta de bases incompatível com a empresa da sessão.");
+        const resultado = await requisitar(`/mapa/locais/${usuario}${cadastro ? "?tipo=base" : ""}`);
+        if (resultado.empresaId !== empresa || !Array.isArray(resultado.bases) ||
+            (realocacao && !Array.isArray(resultado.hospitais))) {
+            throw new Error("Resposta de locais incompatível com a empresa da sessão.");
         }
         bases = resultado.bases;
+        hospitais = realocacao ? resultado.hospitais : [];
+        basesCarregadas = true;
         if (cadastro) renderizarBasesCadastradas();
-        else atualizarRealocacao();
+        else {
+            atualizarRealocacao();
+            renderizarResumoBases();
+        }
         renderizarMapa();
     } catch (erro) {
         mostrarStatus(statusMapa, erro.message, true);
+        if (realocacao) mostrarStatus(document.getElementById("resumo-bases-status"), "Não foi possível carregar as bases.", true);
     }
 }
 
 async function carregarFuncionarios() {
     try {
         funcionarios = await requisitar(`/bases/${empresa}/funcionarios`);
+        funcionariosCarregados = true;
         const seletor = realocacao.elements.funcionario;
         seletor.replaceChildren(new Option(funcionarios.length ? "Selecione um funcionário" : "Nenhum funcionário encontrado", ""),
             ...funcionarios.map(funcionario => new Option(`${funcionario.nome} · ${funcionario.cargo}`, funcionario.id)));
         atualizarRealocacao();
+        renderizarFuncionariosAlocados();
+        renderizarResumoBases();
     } catch (erro) {
         mostrarStatus(statusFormulario, erro.message, true);
+        mostrarStatus(document.getElementById("status-funcionarios-alocados"), erro.message, true);
+        mostrarStatus(document.getElementById("resumo-bases-status"), "Não foi possível carregar as alocações.", true);
     }
+}
+
+function renderizarFuncionariosAlocados() {
+    const lista = document.getElementById("lista-funcionarios-alocados");
+    const status = document.getElementById("status-funcionarios-alocados");
+    lista.replaceChildren(...funcionarios.map(funcionario => {
+        const item = document.createElement("li");
+        const nome = document.createElement("strong");
+        const base = document.createElement("span");
+        nome.textContent = funcionario.nome;
+        base.textContent = funcionario.baseNome ?? "Sem base";
+        item.append(nome, base);
+        return item;
+    }));
+    mostrarStatus(status, funcionarios.length ? "" : "Nenhum funcionário disponível para realocação.");
+}
+
+function renderizarResumoBases() {
+    if (!basesCarregadas || !funcionariosCarregados) return;
+
+    const totais = new Map();
+    for (const funcionario of funcionarios) {
+        if (funcionario.baseId == null) continue;
+        const id = String(funcionario.baseId);
+        totais.set(id, (totais.get(id) ?? 0) + 1);
+    }
+
+    const lista = document.getElementById("resumo-bases-lista");
+    lista.replaceChildren(...bases.map(base => {
+        const item = document.createElement("li");
+        const nome = document.createElement("strong");
+        const contagem = document.createElement("span");
+        const total = totais.get(String(base.id)) ?? 0;
+        nome.textContent = base.nome;
+        contagem.textContent = `${total} ${total === 1 ? "funcionário" : "funcionários"}`;
+        item.append(nome, contagem);
+        return item;
+    }));
+    mostrarStatus(document.getElementById("resumo-bases-status"), bases.length ? "" : "Nenhuma base cadastrada.");
 }
 
 async function salvarCadastro() {
@@ -143,6 +210,8 @@ async function salvarRealocacao() {
     await requisitar(`/bases/${empresa}/funcionarios/${funcionario.id}`, "PATCH", { baseId: base.id });
     funcionario.baseId = base.id;
     funcionario.baseNome = base.nome;
+    renderizarFuncionariosAlocados();
+    renderizarResumoBases();
     mostrarStatus(statusFormulario, `${funcionario.nome} foi realocado para ${base.nome}.`);
 }
 
@@ -179,6 +248,10 @@ if ([empresa, usuario].every(id => Number.isSafeInteger(id) && id > 0) && token)
     }
 } else {
     mostrarStatus(statusFormulario, "Faça login para gerenciar as bases da empresa.", true);
+    if (realocacao) {
+        mostrarStatus(document.getElementById("status-funcionarios-alocados"), "Faça login para ver a lista.", true);
+        mostrarStatus(document.getElementById("resumo-bases-status"), "Faça login para ver as alocações.", true);
+    }
     if (mapa) mostrarStatus(statusMapa, "Entre na sua conta para ver as bases no mapa.");
     else mostrarStatus(statusMapa, "Não foi possível carregar o mapa.", true);
 }

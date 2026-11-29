@@ -106,24 +106,24 @@
 
           <section class="metrics" aria-label="Indicadores do período">
             <article class="metric panel">
-              <span class="metric-label">Mediana do tempo ajustado</span>
+              <span class="metric-label">Mediana de atendimento do técnico</span>
               <strong class="metric-value" id="metric-time">—</strong>
               <span class="metric-note" id="metric-time-note">Sem dados</span>
             </article>
             <article class="metric panel">
-              <span class="metric-label">Mediana ajustada da equipe</span>
+              <span class="metric-label">Média de atendimento da equipe</span>
               <strong class="metric-value" id="metric-team">—</strong>
               <span class="metric-note" id="metric-team-note">Sem dados</span>
             </article>
             <article class="metric panel">
               <span class="metric-label">Mediana de deslocamento</span>
               <strong class="metric-value" id="metric-distance">—</strong>
-              <span class="metric-note">Estimativa de viagem no período</span>
+              <span class="metric-note" id="metric-distance-note">Sem estimativas no período</span>
             </article>
             <article class="metric panel">
               <span class="metric-label">Chamados no período</span>
               <strong class="metric-value" id="metric-calls">0</strong>
-              <span class="metric-note">Chamados concluídos no histórico filtrado</span>
+              <span class="metric-note">Chamados no histórico filtrado</span>
             </article>
           </section>
 
@@ -157,7 +157,7 @@
                   <div>
                     <h2>Histórico de chamados</h2>
                     <p id="chamados-api-status" role="status"></p>
-                    <p class="muted">Selecione um chamado concluído para ver a base e o hospital</p>
+                    <p class="muted">Selecione um chamado para ver a base e o hospital</p>
                   </div>
                   <span class="count-badge" id="history-count">0</span>
                 </div>
@@ -166,12 +166,14 @@
                   <span><i class="legend-dot orange"></i> Intermediário</span>
                   <span><i class="legend-dot red"></i> Ineficiente</span>
                 </div>
+                <label class="period-label" for="hospital-filter">Hospital</label>
+                <select id="hospital-filter"><option value="">Todos os hospitais</option></select>
                 <div class="call-list" id="call-list"></div>
               </article>
 
               <article class="criteria panel">
                 <h2>Critérios de eficiência</h2>
-                <p class="muted">Definidos pela gestora para o tempo de atendimento no local</p>
+                <p class="muted">Definidos pela gestora para o tempo total de atendimento</p>
                 <div class="criteria-summary" id="criteria-summary"></div>
                 <div class="range-wrap">
                   <div class="range-track"></div>
@@ -184,7 +186,7 @@
                   <span id="attention-range-label"></span>
                   <span class="range-end">720 min</span>
                 </div>
-                <p class="helper-text">Arraste os dois pontos para ajustar os limites. A classificação considera o atendimento no local, sem incluir deslocamento.</p>
+                <p class="helper-text">Arraste os dois pontos para ajustar os limites aplicados ao tempo entre o início e a resolução.</p>
                 <div class="criteria-actions">
                   <button class="edit-button" id="edit-criteria" type="button">Editar critérios</button>
                   <button class="save-button" id="save-criteria" type="button" hidden>Salvar critérios</button>
@@ -193,6 +195,12 @@
               </article>
             </div>
           </div>
+          <section class="hospital-summary panel" aria-labelledby="hospital-summary-title">
+            <h2 id="hospital-summary-title">Hospitais da empresa</h2>
+            <p class="muted">Chamados da equipe por hospital no período selecionado</p>
+            <p id="hospital-summary-status" role="status">Carregando hospitais…</p>
+            <ul id="hospital-list"></ul>
+          </section>
         </section>
       </div>
     </main>

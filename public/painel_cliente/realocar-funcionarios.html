@@ -29,9 +29,8 @@
         <h1>Realocar funcionários</h1>
         <p>Selecione um funcionário e altere a base vinculada a ele.</p>
       </header>
-      <div class="base-layout">
-        <div class="base-coluna">
-          <form id="realocar-funcionarios" class="panel base-card base-form" aria-label="Realocar funcionários">
+      <div class="base-layout base-layout-realocacao">
+        <form id="realocar-funcionarios" class="panel base-card base-form" aria-label="Realocar funcionários">
           <label>Funcionário
             <select name="funcionario" required disabled><option value="">Carregando funcionários…</option></select>
           </label>
@@ -40,13 +39,26 @@
             <select name="baseId" required disabled><option value="">Carregando bases…</option></select>
           </label>
           <button type="submit" disabled>Confirmar realocação</button>
-            <p id="form-status" class="base-status" role="status"></p>
-          </form>
-        </div>
+          <p id="form-status" class="base-status" role="status"></p>
+        </form>
+        <section class="panel base-card base-alocacoes" aria-labelledby="funcionarios-alocados-titulo">
+          <h2 id="funcionarios-alocados-titulo">Funcionários e suas bases</h2>
+          <p id="status-funcionarios-alocados" class="base-status" role="status">Carregando funcionários…</p>
+          <ul id="lista-funcionarios-alocados" class="base-lista"></ul>
+        </section>
         <section class="panel base-card" aria-labelledby="mapa-titulo">
-          <h2 id="mapa-titulo">Mapa das bases</h2>
-          <div id="mapa-bases" class="map base-mapa" aria-label="Localização das bases da empresa"></div>
-          <p id="mapa-status" class="base-status" role="status">Carregando bases da empresa…</p>
+          <h2 id="mapa-titulo">Mapa de bases e hospitais</h2>
+          <div id="mapa-bases" class="map base-mapa" aria-label="Localização das bases e dos hospitais da empresa"></div>
+          <div class="legend map-legend">
+            <span><i class="map-key base-key"></i> Base</span>
+            <span><i class="map-key hospital-key"></i> Hospital</span>
+          </div>
+          <p id="mapa-status" class="base-status" role="status">Carregando locais da empresa…</p>
+          <section class="base-resumo" aria-labelledby="resumo-bases-titulo">
+            <h2 id="resumo-bases-titulo">Funcionários por base</h2>
+            <p id="resumo-bases-status" class="base-status" role="status">Carregando alocações…</p>
+            <ul id="resumo-bases-lista" class="base-lista"></ul>
+          </section>
         </section>
       </div>
     </main>
