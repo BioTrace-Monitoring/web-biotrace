@@ -219,16 +219,21 @@ function exibirTempoClassificado(id, tempo) {
 }
 
 function renderizarMetricaAtendimento(id, grupo, { tempo, quantidade, noLocal, tecnicos }) {
-    document.getElementById(`${id}-label`).textContent = quantidade && !noLocal
+    const usaTempoTotal = quantidade > 0 && !noLocal;
+    document.getElementById(`${id}-label`).textContent = usaTempoTotal
         ? `Mediana do tempo total ${grupo}` : `Mediana no local ${grupo}`;
     exibirTempoClassificado(id, tempo);
     const nota = document.getElementById(`${id}-note`);
-    const detalhe = quantidade
-        ? (noLocal ? `${quantidade} ${quantidade === 1 ? "chamado" : "chamados"} com tempo no local` : "")
+    nota.hidden = usaTempoTotal;
+    if (usaTempoTotal) {
+        nota.textContent = "";
+        return;
+    }
+    const detalhe = noLocal
+        ? `${quantidade} ${quantidade === 1 ? "chamado" : "chamados"} com tempo no local`
         : "Sem chamados com duração válida no período";
     const equipe = tecnicos ? `${tecnicos} ${tecnicos === 1 ? "técnico" : "técnicos"}` : "";
     nota.textContent = [equipe, detalhe].filter(Boolean).join(" · ");
-    nota.hidden = !nota.textContent;
 }
 
 function renderizarDiferencaEquipe(temposFuncionario, temposPorTecnico, usarNoLocal) {
