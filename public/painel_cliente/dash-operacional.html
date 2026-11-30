@@ -1096,6 +1096,8 @@
             atualizarSincronizacao();
         }
 
+        let qtdChamados = 0;
+
         function buscarTotalChamados(inicio, fim) {
 
             if (inicio > fim) {
@@ -1115,6 +1117,7 @@
                     return resposta.json();
                 })
                 .then(dados => {
+                    qtdChamados = dados.totalChamados;
 
                     document.getElementById("chamados_totais").textContent =
                         dados.totalChamados;
@@ -1162,6 +1165,7 @@
                 });
         }
 
+        let qtdRechamado = 0;
 
         function buscarRechamada() {
 
@@ -1181,8 +1185,12 @@
 
                     console.log("Resposta do Jira:", dados);
 
+                    qtdRechamado = dados.totalRechamadas;
+
+                    let taxaRechamado = (qtdRechamado / qtdChamados) * 100;
+
                     document.getElementById("porcentagem_rechamada").textContent =
-                        dados.taxaRechamada + "%";
+                        taxaRechamado + "%";
                     document.getElementById("qtd_rechamadas").textContent =
                         dados.totalRechamadas + " casos de rechamada";
                     document.getElementById("rechamada_janela").textContent =
