@@ -2,6 +2,78 @@ const criteriosModel = require("../models/criteriosChamadosModel");
 const localizacaoModel = require("../models/localizacaoModel");
 const baseModel = require("../models/baseModel");
 
+const rotasOperacionais = new Set([
+    "/api/dashboard/chamados",
+    "/api/dashboard/chamados/por-hospital",
+    "/api/dashboard/chamados/total",
+    "/api/dashboard/chamados/concluidos",
+    "/api/dashboard/chamados/abertos",
+    "/api/dashboard/equipe",
+    "/jira/rechamada",
+    "/jira/sla/empresa",
+    "/jira/sla/tempo-medio-por-hospital",
+    "/jira/sla/aderencia",
+    "/jira/sla/tempo-medio-periodo"
+]);
+
+function enderecoApiJava(caminho) {
+    const endereco = process.env.JAVA_CHAMADOS_URL?.trim();
+    if (!endereco) throw new Error("Informe o endereço da API Java.");
+
+    const base = new URL(endereco.includes("://") ? endereco : `http://${endereco}`);
+    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password ||
+        base.pathname !== "/" || base.search || base.hash) {
+        throw new Error("Informe apenas o endereço base da API Java.");
+    }
+    return new URL(caminho, base);
+}
+
+function consultarApiJava(url) {
+    return fetch(url, {
+        headers: { Accept: "application/json" },
+        redirect: "error",
+        signal: AbortSignal.timeout(15000)
+    });
+}
+
+async function consultarOperacional(req, res) {
+    const caminho = `/${req.params[0]}`;
+    if (!rotasOperacionais.has(caminho)) {
+        return res.status(404).json({ mensagem: "Indicador operacional não encontrado." });
+    }
+
+    const empresaIntegrada = Number(process.env.JAVA_CHAMADOS_EMPRESA_ID);
+    if (!Number.isSafeInteger(empresaIntegrada) || empresaIntegrada <= 0) {
+        return res.status(503).json({ mensagem: "A empresa da integração com o Jira não está configurada." });
+    }
+    if (req.usuario.tipo || Number(req.usuario.fk_empresa) !== empresaIntegrada) {
+        return res.status(403).json({ mensagem: "A empresa da sessão não possui essa integração com o Jira." });
+    }
+
+    let url;
+    try {
+        url = enderecoApiJava(caminho);
+        const inicioQuery = req.originalUrl.indexOf("?");
+        if (inicioQuery !== -1) url.search = req.originalUrl.slice(inicioQuery);
+    } catch {
+        return res.status(503).json({ mensagem: "A API Java de chamados não está configurada." });
+    }
+
+    try {
+        const resposta = await consultarApiJava(url);
+        if (!resposta.ok) {
+            return res.status(resposta.status).json({ mensagem: "A API Java não conseguiu retornar o indicador." });
+        }
+        return res.status(resposta.status).json(await resposta.json());
+    } catch (erro) {
+        console.error("Erro ao consultar indicador operacional na API Java:", erro.name);
+        if (erro.name === "TimeoutError") {
+            return res.status(504).json({ mensagem: "A API Java demorou para responder." });
+        }
+        return res.status(502).json({ mensagem: "Não foi possível obter o indicador da API Java." });
+    }
+}
+
 function normalizarDados(dados, idEmpresa) {
     if (!Array.isArray(dados?.funcionarios) ||
         (dados.empresaId != null && dados.empresaId !== idEmpresa)) {
@@ -122,27 +194,16 @@ async function listarChamados(req, res) {
         });
     }
 
-    var endereco = process.env.JAVA_CHAMADOS_URL;
     var url;
     try {
-        if (!endereco || endereco.includes("{idEmpresa}")) {
-            throw new Error("Informe a URL fixa da API Java.");
-        }
-        url = new URL(endereco);
-        if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
-            throw new Error("Protocolo inválido.");
-        }
+        url = enderecoApiJava("/jira/chamados");
     } catch {
         return res.status(503).json({ mensagem: "A API Java de chamados não está configurada." });
     }
 
     let dados;
     try {
-        var resposta = await fetch(url, {
-            headers: { Accept: "application/json" },
-            redirect: "error",
-            signal: AbortSignal.timeout(15000)
-        });
+        var resposta = await consultarApiJava(url);
         if (!resposta.ok) {
             console.error("A API Java de chamados retornou HTTP", resposta.status, "para a empresa", idEmpresa);
             if (resposta.status === 404) {
@@ -203,4 +264,4 @@ async function gerenciarCriterios(req, res) {
     }
 }
 
-module.exports = { listarChamados, gerenciarCriterios };
+module.exports = { consultarOperacional, listarChamados, gerenciarCriterios };
