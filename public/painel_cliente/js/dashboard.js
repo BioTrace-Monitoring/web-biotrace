@@ -43,13 +43,9 @@ function configurarPermissoesVisuais() {
     const acesso = window.bioTraceAccess;
     const linkHospital = document.querySelector('a[href="hospitais.html"]');
     const linkUsuario = document.querySelector('a[href="cadastrar-usuario.html"]');
-    const tituloCadastros = document.querySelector(".nav-title-spacing");
 
     if (linkHospital && !acesso.podeCadastrarHospital) linkHospital.style.display = "none";
     if (linkUsuario && !acesso.podeCadastrarUsuario) linkUsuario.style.display = "none";
-    if (tituloCadastros && !acesso.podeCadastrarHospital && !acesso.podeCadastrarUsuario) {
-        tituloCadastros.style.display = "none";
-    }
 
     const paginaAtual = window.location.pathname.split("/").pop();
     if (["hospitais.html", "editar-hospital.html"].includes(paginaAtual) && !acesso.podeCadastrarHospital) {
