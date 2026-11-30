@@ -131,9 +131,10 @@ function configurarSidebar() {
 }
 
 function configurarLogout() {
-    document.getElementById('btnSair').addEventListener('click', () => {
+    document.getElementById('btnSair').addEventListener('click', async () => {
         sessionStorage.clear();
         localStorage.clear();
+        await fetch('/usuario/sair', { method: 'POST', signal: AbortSignal.timeout(3000) }).catch(() => {});
         window.location.href = '../login.html';
     });
 }

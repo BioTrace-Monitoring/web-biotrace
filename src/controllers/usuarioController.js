@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const {mandarEmail} = require('../config/mailer');
 const {gerarTokenRecSenha, validarTokenRecSenha} = require('../middlewares/authMiddleware');
+const { iniciarSessao } = require("../middlewares/sessaoMiddleware");
 
 
 // Função que autentica um usuário
@@ -22,20 +23,19 @@ function autenticarUsuario(req, res) {
             .then(function (resultadoAutenticar) {
                     // Se encontrou um usuário
                     if (resultadoAutenticar.length == 1) {
-                        const token = jwt.sign(
-                            {id: resultadoAutenticar[0].id_usuario, email: resultadoAutenticar[0].email, nome: resultadoAutenticar[0].nome, empresa: resultadoAutenticar[0].empresa, cargo: resultadoAutenticar[0].cargo, fk_empresa: resultadoAutenticar[0].fk_empresa},
-                            process.env.JWT_SECRET,
-                            {expiresIn: process.env.JWT_EXPIRES_IN || "1h"}
-                        );
-
-                        res.json({token,
+                        const usuario = {
                             id: resultadoAutenticar[0].id_usuario,
                             email: resultadoAutenticar[0].email,
                             nome: resultadoAutenticar[0].nome,
                             empresa: resultadoAutenticar[0].empresa,
                             cargo: resultadoAutenticar[0].cargo,
                             fk_empresa: resultadoAutenticar[0].fk_empresa,
-                        });
+                        };
+                        const token = process.env.JWT_SECRET
+                            ? jwt.sign(usuario, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "1h" })
+                            : undefined;
+                        iniciarSessao(req, res, { id: usuario.id, fk_empresa: usuario.fk_empresa, cargo: usuario.cargo });
+                        res.json({ ...usuario, token });
                     }
 
                     // Nenhum usuário encontrado
