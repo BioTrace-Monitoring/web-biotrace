@@ -3,6 +3,12 @@
    DASHBOARD BILLING - BIOTRACE
    ============================== */
 
+.billing-heading h1 {
+    margin-bottom: 8px;
+    color: var(--preto-padrao);
+    font-size: clamp(24px, 3vw, 32px);
+}
+
 .billing-dashboard {
     --billing-purple: #7028e8;
     --billing-text: #17243b;

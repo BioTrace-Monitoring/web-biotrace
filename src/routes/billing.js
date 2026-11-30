@@ -1,6 +1,7 @@
 var express = require("express");
 var router = express.Router();
 var billingController = require("../controllers/billingController");
+var { verificarToken, verificarCargo } = require("../middlewares/authMiddleware");
 
 // Restringir o acesso ao ambiente de testes local
 function verificarAcessoLocal(req, res, next) {
@@ -20,18 +21,9 @@ function verificarAcessoLocal(req, res, next) {
     next();
 }
 
-// Consultar os custos armazenados no S3
-router.get(
-    "/custos",
-    verificarAcessoLocal,
-    billingController.buscarCustos
-);
+router.use(verificarAcessoLocal, verificarToken, verificarCargo(["BioTrace"]));
 
-// Solicitar a atualização dos custos
-router.post(
-    "/atualizar",
-    verificarAcessoLocal,
-    billingController.atualizarCustos
-);
+router.get("/custos", billingController.buscarCustos);
+router.post("/atualizar", billingController.atualizarCustos);
 
 module.exports = router;
