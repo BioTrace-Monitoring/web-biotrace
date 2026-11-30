@@ -1,7 +1,26 @@
 var express = require("express");
+var path = require("node:path");
 var router = express.Router();
 var equipamentoController = require("../controllers/equipamentoController");
 var parametroController = require("../controllers/parametroController");
+var { verificarToken } = require("../middlewares/authMiddleware");
+
+router.get("/captura/download", verificarToken, function (req, res, next) {
+    var empresa = Number(req.usuario.fk_empresa);
+    if (!Number.isSafeInteger(empresa) || empresa <= 1) {
+        return res.status(403).json({ erro: "Acesso restrito ao painel cliente." });
+    }
+
+    var arquivo = path.join(__dirname, "../downloads/captura.py");
+    res.set("Cache-Control", "private, no-store");
+    res.download(arquivo, "captura.py", function (erro) {
+        if (!erro) return;
+        if (res.headersSent) return next(erro);
+        res.status(erro.code === "ENOENT" ? 404 : 500).json({
+            erro: "O script de captura está indisponível."
+        });
+    });
+});
 
 router.get("/infraestrutura/:idEmpresa", parametroController.painel);
 router.get("/parametro/:idEmpresa/previa", parametroController.previa);

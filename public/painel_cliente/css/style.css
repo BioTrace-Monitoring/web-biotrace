@@ -122,6 +122,10 @@ button:focus-visible {
     border-top: 1px solid #e3e5eb;
 }
 
+.nav-item-home + .nav-title {
+    margin-top: 18px;
+}
+
 .nav-item {
     display: flex;
     flex-shrink: 0;
