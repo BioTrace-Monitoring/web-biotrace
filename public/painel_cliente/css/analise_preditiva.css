@@ -1,0 +1,240 @@
+.engenharia-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.engenharia-cabecalho,
+.engenharia-prioridade {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+.engenharia-cabecalho h1 {
+  font-size: 26px;
+  margin: 10px 0;
+}
+.engenharia-dashboard p {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-secondary);
+}
+.engenharia-dashboard h2 {
+  font-size: 15px;
+  margin-bottom: 7px;
+}
+.engenharia-dashboard h3 {
+  font-size: 13px;
+  margin: 18px 0 8px;
+}
+.selo-demo,
+.rotulo {
+  color: var(--primary);
+  font-size: 10px;
+  font-weight: 600;
+}
+.selo-demo {
+  background: var(--primary-light);
+  padding: 8px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.painel {
+  padding: 22px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.engenharia-filtros {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr 1fr auto;
+  align-items: end;
+  gap: 18px;
+}
+.engenharia-filtros label {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.engenharia-filtros select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 11px;
+  color: var(--text);
+  background: white;
+  font-size: 12px;
+}
+.botao {
+  padding: 10px 15px;
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+  background: var(--primary);
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.botao:hover {
+  background: var(--primary-dark);
+}
+.botao.secundario {
+  color: var(--primary);
+  background: white;
+  border-color: var(--border);
+}
+.botao:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.engenharia-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+.engenharia-kpis h2 {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.engenharia-kpis strong {
+  display: block;
+  margin: 13px 0;
+  font-size: 30px;
+  color: var(--primary);
+}
+.engenharia-kpis strong.texto-alerta {
+  color: #ce4a58;
+}
+.engenharia-prioridade {
+  background: var(--primary-light);
+  border-color: #dfd3f2;
+  align-items: center;
+}
+.engenharia-prioridade h2 {
+  margin-top: 8px;
+  font-size: 18px;
+}
+.engenharia-graficos {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.canvas-engenharia {
+  position: relative;
+  height: 280px;
+  margin: 20px 0;
+}
+.legenda-ajuste {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.legenda-ajuste li {
+  border-left: 3px solid;
+  padding-left: 7px;
+}
+.legenda-estados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin: 14px 0;
+}
+.estado {
+  display: inline-block;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.estado.ok {
+  background: #e7f6ef;
+  color: #137b5e;
+}
+.estado.falha {
+  background: #fff0f1;
+  color: #b53547;
+}
+.estado.pendente,
+.estado.sem-dados {
+  background: #fff6e6;
+  color: #92601e;
+}
+.resumo-projecoes {
+  font-size: 11px;
+  line-height: 1.8;
+}
+.projecao {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.projecao strong {
+  color: var(--primary);
+}
+.texto-apoio {
+  font-size: 11px !important;
+}
+.engenharia-dashboard [hidden] {
+  display: none !important;
+}
+.evidencia-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.evidencia-item p {
+  margin-top: 7px;
+}
+@media (max-width: 1200px) {
+  .engenharia-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .engenharia-graficos {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .engenharia-filtros {
+    grid-template-columns: 1fr 1fr;
+  }
+  .engenharia-cabecalho,
+  .engenharia-prioridade {
+    flex-direction: column;
+  }
+  .engenharia-cabecalho h1 {
+    font-size: 22px;
+  }
+  .pendencia {
+    flex-direction: column;
+  }
+  .pendencia .prazo {
+    text-align: left;
+  }
+}
+@media (max-width: 440px) {
+  .engenharia-filtros,
+  .engenharia-kpis {
+    grid-template-columns: 1fr;
+  }
+  .painel {
+    padding: 16px;
+  }
+}
+
+.detalhes { display: block; margin-top: 10px; }
+.engenharia-dashboard a { color: var(--primary); }
+
+.engenharia-resultados {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}

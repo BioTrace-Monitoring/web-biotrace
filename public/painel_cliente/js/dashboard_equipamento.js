@@ -43,9 +43,6 @@ function mudarEquipamento() {
     document.getElementById("nomeEquipamento").textContent = "Equipamento " + serie;
     document.title = serie + " | BioTrace";
 
-    var modeloLote = equipamentoAtual.querySelector(".resumo-equipamento strong").textContent;
-    var lote = modeloLote.split("·")[1].trim().replace("LT-2026-", "lote-");
-    document.getElementById("voltarDashboard").href = "dash_engenheiro.html?lote=" + lote;
     document.getElementById("abrirOutraAba").href = "dashboard_equipamento.html?serie=" + serie;
     // Mantém o equipamento no endereço para recarregar ou abrir em outra aba.
     history.replaceState(null, "", "?serie=" + serie);

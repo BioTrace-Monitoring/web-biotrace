@@ -1,0 +1,363 @@
+
+/* ==============================
+   DASHBOARD BILLING - BIOTRACE
+   ============================== */
+
+.billing-heading h1 {
+    margin-bottom: 8px;
+    color: var(--preto-padrao);
+    font-size: clamp(24px, 3vw, 32px);
+}
+
+.billing-dashboard {
+    --billing-purple: #7028e8;
+    --billing-text: #17243b;
+    --billing-muted: #68748a;
+    --billing-border: #e1e4ef;
+
+    display: grid;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    color: var(--billing-text);
+}
+
+/* Filtro e status */
+
+.billing-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.billing-status {
+    color: #886000;
+    background: #fff4d8;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.billing-dashboard .filters label {
+    display: block;
+    font-size: 11px;
+    color: var(--billing-muted);
+    margin-bottom: 4px;
+}
+
+.billing-dashboard select {
+    background: white;
+    border: 1px solid #dce0ee;
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: var(--billing-text);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* Cards de indicadores */
+
+.billing-dashboard .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.billing-dashboard .kpi,
+.billing-dashboard .panel {
+    background: #fff;
+    border: 1px solid var(--billing-border);
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 2px 4px #17243b06;
+}
+
+.billing-dashboard .kpi {
+    display: grid;
+    gap: 8px;
+}
+
+.billing-dashboard .kpi label {
+    font-size: 11px;
+    letter-spacing: .5px;
+    color: var(--billing-muted);
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.billing-dashboard .kpi label span {
+    color: var(--billing-purple);
+    font-size: 18px;
+}
+
+.billing-dashboard .kpi strong {
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.billing-dashboard .kpi small {
+    font-size: 11px;
+    color: var(--billing-muted);
+}
+
+.billing-dashboard .primary {
+    border-left: 4px solid var(--billing-purple);
+}
+
+.billing-dashboard .primary strong {
+    color: var(--billing-purple);
+}
+
+/* Variação percentual */
+
+.billing-dashboard .up {
+    color: #b42318 !important;
+}
+
+.billing-dashboard .down {
+    color: #087b55 !important;
+}
+
+/* Organização dos gráficos */
+
+.billing-dashboard .charts-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+}
+
+.billing-dashboard .panel {
+    min-width: 0;
+}
+
+.billing-dashboard .panelhead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.billing-dashboard h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0;
+}
+
+.billing-dashboard p {
+    margin: 5px 0;
+    font-size: 12px;
+    color: var(--billing-muted);
+}
+
+/* Legenda do gráfico de previsão */
+
+.billing-dashboard .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 11px;
+    color: var(--billing-muted);
+}
+
+.billing-dashboard .legend span::before {
+    content: '';
+    display: inline-block;
+    width: 20px;
+    border-top: 3px solid var(--billing-purple);
+    margin-right: 5px;
+    vertical-align: middle;
+}
+
+.billing-dashboard .legend span + span::before {
+    border-top: 3px dashed #a16be9;
+}
+
+/* Gráfico de regressão linear */
+
+.billing-dashboard #chart {
+    width: 100%;
+    min-width: 0;
+}
+
+.billing-dashboard #chart svg {
+    width: 100%;
+    height: 240px;
+    display: block;
+}
+
+/* Distribuição de custos por serviço */
+
+.billing-dashboard .barrow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 6px;
+    margin: 16px 0;
+    font-size: 12px;
+}
+
+.billing-dashboard .barrow b {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 600;
+}
+
+.billing-dashboard .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    background: #f0ecfa;
+    height: 13px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.billing-dashboard .fill {
+    height: 100%;
+    background: var(--billing-purple);
+    border-radius: 4px;
+    transition: width .3s ease;
+}
+
+.billing-dashboard .amount {
+    grid-column: 1;
+    grid-row: 3;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.billing-dashboard .percent {
+    grid-column: 2;
+    grid-row: 1;
+    color: var(--billing-muted);
+    font-size: 11px;
+    text-align: right;
+}
+
+.billing-dashboard #serviceTotal {
+    color: var(--billing-purple);
+    font-size: 16px;
+}
+
+/* Informações complementares */
+
+.billing-dashboard .note {
+    background: #f5f3ff;
+    color: #62538b;
+    padding: 9px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+.billing-dashboard .source {
+    color: var(--billing-muted);
+    font-size: 11px;
+}
+
+/* Responsividade */
+
+@media (max-width: 1100px) {
+
+    .billing-dashboard .charts-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .billing-dashboard .kpi strong {
+        font-size: 23px;
+    }
+}
+
+@media (max-width: 700px) {
+
+    .billing-dashboard .cards {
+        grid-template-columns: 1fr;
+    }
+
+    .billing-toolbar {
+        flex-wrap: wrap;
+    }
+
+    .billing-dashboard .filters {
+        width: 100%;
+    }
+
+    .billing-dashboard select {
+        width: 100%;
+    }
+
+    .billing-dashboard #chart svg {
+        height: 200px;
+    }
+}
+
+.billing-dashboard .billing-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: #ffffff;
+    border: 1px solid #7028e8;
+    border-radius: 8px;
+    color: #7028e8;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+}
+
+.billing-dashboard .billing-refresh:hover:not(:disabled) {
+    background: #7028e8;
+    color: #ffffff;
+}
+
+.billing-dashboard .billing-refresh:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.billing-dashboard #refreshIcon {
+    font-size: 19px;
+    line-height: 1;
+}
+
+.billing-dashboard .billing-refresh.loading #refreshIcon {
+    animation: billingSpin 1s linear infinite;
+}
+
+@keyframes billingSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.billing-dashboard #forecastTitle {
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+}
+
+.billing-dashboard #period,
+.billing-dashboard #refreshBilling {
+    height: 38px;
+    box-sizing: border-box;
+    font-size: 13px;
+    padding: 0 14px;
+}
+
+.billing-dashboard #refreshBilling {
+    min-width: 155px;
+}
