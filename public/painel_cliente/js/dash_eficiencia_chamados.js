@@ -97,8 +97,6 @@ function resumirAtendimentos(tempos) {
     return {
         tempo: mediana(valores),
         quantidade: valores.length,
-        comTempoTotal: totais.length,
-        comTempoNoLocal: noLocal.length,
         noLocal: usarNoLocal
     };
 }
@@ -220,18 +218,17 @@ function exibirTempoClassificado(id, tempo) {
     metrica.className = `metric-value ${cores[classificacao(tempo)] || ""}`;
 }
 
-function renderizarMetricaAtendimento(id, grupo, { tempo, quantidade, comTempoTotal, comTempoNoLocal, noLocal, tecnicos }) {
+function renderizarMetricaAtendimento(id, grupo, { tempo, quantidade, noLocal, tecnicos }) {
     document.getElementById(`${id}-label`).textContent = quantidade && !noLocal
         ? `Mediana do tempo total ${grupo}` : `Mediana no local ${grupo}`;
     exibirTempoClassificado(id, tempo);
     const nota = document.getElementById(`${id}-note`);
-    nota.textContent = quantidade
-        ? (noLocal ? `${quantidade} ${quantidade === 1 ? "chamado" : "chamados"} com tempo no local` :
-            `Inclui deslocamento · ${comTempoNoLocal} de ${comTempoTotal} com estimativa no local`)
+    const detalhe = quantidade
+        ? (noLocal ? `${quantidade} ${quantidade === 1 ? "chamado" : "chamados"} com tempo no local` : "")
         : "Sem chamados com duração válida no período";
-    if (tecnicos) {
-        nota.textContent = `${tecnicos} ${tecnicos === 1 ? "técnico" : "técnicos"} · ${nota.textContent}`;
-    }
+    const equipe = tecnicos ? `${tecnicos} ${tecnicos === 1 ? "técnico" : "técnicos"}` : "";
+    nota.textContent = [equipe, detalhe].filter(Boolean).join(" · ");
+    nota.hidden = !nota.textContent;
 }
 
 function renderizarDiferencaEquipe(temposFuncionario, temposPorTecnico, usarNoLocal) {
