@@ -204,7 +204,8 @@
                 localStorage.ID_USUARIO = json.id;
                 localStorage.FK_EMPRESA = json.fk_empresa;
                 localStorage.CARGO_USUARIO = json.cargo;
-                localStorage.setItem('token', json.token);
+                if (json.token) localStorage.setItem('token', json.token);
+                else localStorage.removeItem('token');
 
                 // Define o painel de acordo com a empresa
                 var destino;
