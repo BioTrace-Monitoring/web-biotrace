@@ -85,15 +85,47 @@ function renderizarBasesCadastradas() {
     const lista = document.getElementById("lista-bases");
     const itens = bases.map(base => {
         const item = document.createElement("li");
+        const detalhes = document.createElement("div");
+        detalhes.className = "base-detalhes";
         const nome = document.createElement("strong");
         const endereco = document.createElement("span");
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "base-remover";
+        botao.textContent = "Descadastrar";
+        botao.setAttribute("aria-label", `Descadastrar ${base.nome}`);
+        botao.addEventListener("click", () => descadastrarBase(base, botao));
         nome.textContent = base.nome;
         endereco.textContent = `CEP ${base.cep} · Nº ${base.numero}`;
-        item.append(nome, endereco);
+        detalhes.append(nome, endereco);
+        item.append(detalhes, botao);
         return item;
     });
     lista.replaceChildren(...itens);
     if (!itens.length) lista.textContent = "Nenhuma base cadastrada.";
+}
+
+async function descadastrarBase(base, botao) {
+    if (salvando || !window.confirm(`Descadastrar a base "${base.nome}"? Ela será excluída do cadastro.`)) return;
+
+    const status = document.getElementById("lista-bases-status");
+    salvando = true;
+    botao.disabled = true;
+    botaoSalvar.disabled = true;
+    mostrarStatus(status, "Descadastrando base…");
+    try {
+        await requisitar(`/bases/${empresa}/${base.id}`, "DELETE");
+        bases = bases.filter(item => item.id !== base.id);
+        renderizarBasesCadastradas();
+        renderizarMapa();
+        mostrarStatus(status, `${base.nome} descadastrada.`);
+    } catch (erro) {
+        mostrarStatus(status, erro.message, true);
+    } finally {
+        salvando = false;
+        botao.disabled = false;
+        botaoSalvar.disabled = false;
+    }
 }
 
 function funcionarioSelecionado() {

@@ -207,6 +207,8 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
 .range-wrap input[type="range"]:disabled::-webkit-slider-thumb { cursor: not-allowed; }
 .range-wrap input[type="range"]:disabled::-moz-range-thumb { cursor: not-allowed; }
 .save-message { min-height: 10px; margin: 4px 0 0; color: var(--green); font-size: 8px; text-align: center; }
+.save-message.erro { color: var(--red); }
+.criteria-actions button:disabled { opacity: .65; cursor: default; }
 
 .efficiency-page {
   --dashboard-gutter: clamp(10px, 1.25vw, 20px);

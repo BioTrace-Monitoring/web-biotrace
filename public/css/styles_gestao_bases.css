@@ -22,6 +22,12 @@
 .base-lista { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .base-lista li { display: grid; gap: 4px; padding: 9px; border: 1px solid var(--border); border-radius: 6px; }
 .base-lista li span { color: #605d73; }
+.base-lista-status { margin-bottom: 10px; }
+#lista-bases li { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.base-detalhes { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.base-remover { padding: 6px 9px; border: 1px solid #f0c4c3; border-radius: 6px; background: #fff; color: var(--red); cursor: pointer; }
+.base-remover:hover:not(:disabled) { background: #fff0ef; }
+.base-remover:disabled { cursor: wait; opacity: .65; }
 .base-resumo { margin-top: 18px; }
 .base-resumo li { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; }
 

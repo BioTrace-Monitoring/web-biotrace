@@ -50,6 +50,26 @@ async function cadastrar(req, res) {
     }
 }
 
+async function descadastrar(req, res) {
+    const idBase = Number(req.params.idBase);
+    if (!idValido(idBase)) {
+        return res.status(400).json({ mensagem: "ID da base inválido." });
+    }
+
+    try {
+        const resultado = await baseModel.descadastrar(req.idEmpresa, idBase);
+        if (resultado === "inexistente") {
+            return res.status(404).json({ mensagem: "Base não encontrada nesta empresa." });
+        }
+        if (resultado === "vinculada") {
+            return res.status(409).json({ mensagem: "Esta base tem funcionários alocados, histórico de alocação ou outro vínculo." });
+        }
+        return res.json({ id: idBase });
+    } catch (erro) {
+        return falhaBanco(res, erro);
+    }
+}
+
 async function listarFuncionarios(req, res) {
     try {
         return res.json(await baseModel.listarFuncionarios(req.idEmpresa));
@@ -76,4 +96,4 @@ async function realocarFuncionario(req, res) {
     }
 }
 
-module.exports = { verificarEmpresa, cadastrar, listarFuncionarios, realocarFuncionario };
+module.exports = { verificarEmpresa, cadastrar, descadastrar, listarFuncionarios, realocarFuncionario };

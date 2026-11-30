@@ -1,3 +1,7 @@
+const criteriosModel = require("../models/criteriosChamadosModel");
+const localizacaoModel = require("../models/localizacaoModel");
+const baseModel = require("../models/baseModel");
+
 function normalizarDados(dados, idEmpresa) {
     if (!Array.isArray(dados?.funcionarios) ||
         (dados.empresaId != null && dados.empresaId !== idEmpresa)) {
@@ -16,7 +20,7 @@ function normalizarDados(dados, idEmpresa) {
                 id: String(funcionario.id),
                 nome: funcionario.nome.trim(),
                 cargo: funcionario.cargo ?? null,
-                baseId: funcionario.baseId ?? null,
+                baseId: null,
                 chamados: funcionario.chamados.map(normalizarChamado)
             };
         })
@@ -42,7 +46,7 @@ function normalizarChamado(chamado) {
         nomeHospital: typeof chamado.nomeHospital === "string" ? chamado.nomeHospital.trim() || null : null,
         status: chamado.status ?? null,
         criadoEm: Number.isFinite(criado) ? new Date(criado).toISOString() : null,
-        baseId: chamado.baseId ?? null,
+        baseId: null,
         inicioAtendimento: Number.isFinite(inicio) ? new Date(inicio).toISOString() : null,
         resolvidoEm: Number.isFinite(resolvido) ? new Date(resolvido).toISOString() : null,
         tempoAtendimento: duracao === null ? null : Math.round(duracao),
@@ -50,6 +54,52 @@ function normalizarChamado(chamado) {
         tempoAjustado: duracao !== null && deslocamento !== null && duracao >= deslocamento
             ? Math.round(duracao - deslocamento) : null
     };
+}
+
+function partesNomeFuncionario(nome) {
+    return (nome ?? "").normalize("NFD").replace(/\p{M}/gu, "")
+        .toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+function mesmoNomeFuncionario(a, b) {
+    const primeiro = partesNomeFuncionario(a);
+    const segundo = partesNomeFuncionario(b);
+    if (!primeiro.length || !segundo.length) return false;
+    if (primeiro.join(" ") === segundo.join(" ")) return true;
+
+    const [curto, longo] = primeiro.length <= segundo.length ? [primeiro, segundo] : [segundo, primeiro];
+    return new Set(curto).size >= 2 &&
+        (curto.length === longo.length || curto[0] === longo[0]) &&
+        curto.every(parte => longo.includes(parte));
+}
+
+async function aplicarHistoricoAlocacoes(dados) {
+    const [cadastro, historico] = await Promise.all([
+        baseModel.listarFuncionarios(dados.empresaId),
+        baseModel.listarHistoricoAlocacoes(dados.empresaId)
+    ]);
+    const porUsuario = new Map();
+    for (const alocacao of historico) {
+        if (!porUsuario.has(alocacao.usuarioId)) porUsuario.set(alocacao.usuarioId, []);
+        porUsuario.get(alocacao.usuarioId).push(alocacao);
+    }
+
+    for (const funcionario of dados.funcionarios) {
+        const correspondencias = cadastro.filter(item => mesmoNomeFuncionario(item.nome, funcionario.nome));
+        const [usuario] = correspondencias;
+        const vinculado = correspondencias.length === 1 &&
+            dados.funcionarios.filter(item => mesmoNomeFuncionario(item.nome, usuario.nome)).length === 1;
+        const alocacoes = vinculado ? porUsuario.get(usuario.id) ?? [] : [];
+        funcionario.baseId = vinculado ? usuario.baseId : null;
+
+        for (const chamado of funcionario.chamados) {
+            const instante = Date.parse(chamado.inicioAtendimento);
+            const vigentes = alocacoes.filter(({ inicio, fim }) =>
+                instante >= Number(inicio) && (fim === null || instante < Number(fim))
+            );
+            chamado.baseId = vigentes.length === 1 ? vigentes[0].baseId : null;
+        }
+    }
 }
 
 async function listarChamados(req, res) {
@@ -86,6 +136,7 @@ async function listarChamados(req, res) {
         return res.status(503).json({ mensagem: "A API Java de chamados não está configurada." });
     }
 
+    let dados;
     try {
         var resposta = await fetch(url, {
             headers: { Accept: "application/json" },
@@ -106,7 +157,7 @@ async function listarChamados(req, res) {
             return res.status(502).json({ mensagem: "A API Java não conseguiu retornar os chamados." });
         }
 
-        return res.json(normalizarDados(await resposta.json(), idEmpresa));
+        dados = normalizarDados(await resposta.json(), idEmpresa);
     } catch (erro) {
         console.error("Erro ao consultar a API Java de chamados:", erro.name);
         if (erro.name === "TimeoutError") {
@@ -114,6 +165,42 @@ async function listarChamados(req, res) {
         }
         return res.status(502).json({ mensagem: "Não foi possível obter os chamados da API Java." });
     }
+
+    try {
+        await aplicarHistoricoAlocacoes(dados);
+    } catch (erro) {
+        console.error("Erro ao consultar histórico de alocação:", erro.code || erro.name);
+    }
+    return res.json(dados);
 }
 
-module.exports = { listarChamados };
+async function gerenciarCriterios(req, res) {
+    const idEmpresa = Number(req.params.idEmpresa);
+    const idUsuario = Number(req.usuario.id);
+    if (!Number.isSafeInteger(idEmpresa) || idEmpresa <= 0) {
+        return res.status(400).json({ mensagem: "ID da empresa inválido." });
+    }
+    if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0 || Number(req.usuario.fk_empresa) !== idEmpresa) {
+        return res.status(403).json({ mensagem: "A empresa não corresponde à sua sessão." });
+    }
+
+    try {
+        if (await localizacaoModel.buscarEmpresaDoUsuario(idUsuario) !== idEmpresa) {
+            return res.status(403).json({ mensagem: "O usuário não pertence mais a esta empresa." });
+        }
+        if (req.method === "GET") return res.json(await criteriosModel.buscar(idEmpresa));
+
+        const { eficiente, intermediario } = req.body ?? {};
+        if (!Number.isInteger(eficiente) || !Number.isInteger(intermediario) ||
+            eficiente < 60 || eficiente >= intermediario || intermediario > 720) {
+            return res.status(400).json({ mensagem: "Informe limites inteiros entre 60 e 720 min, em ordem crescente." });
+        }
+        await criteriosModel.salvar(idEmpresa, { eficiente, intermediario });
+        return res.json({ eficiente, intermediario });
+    } catch (erro) {
+        console.error("Erro ao acessar critérios de eficiência:", erro.code || erro.name);
+        return res.status(500).json({ mensagem: "Não foi possível acessar os critérios de eficiência." });
+    }
+}
+
+module.exports = { listarChamados, gerenciarCriterios };
