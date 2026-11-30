@@ -8,6 +8,7 @@ var router = express.Router();
 
 // Importando o arquivo usuarioController
 var usuarioController = require("../controllers/usuarioController");
+var { encerrarSessao } = require("../middlewares/sessaoMiddleware");
 
 
 
@@ -18,6 +19,7 @@ router.get("/cargos", function (req, res) {
 router.post("/autenticar", function (req, res) {
     usuarioController.autenticarUsuario(req, res);
 });
+router.post("/sair", encerrarSessao);
 
 router.post("/enviarEmail", function (req, res) {
     usuarioController.esqueciSenha(req, res);

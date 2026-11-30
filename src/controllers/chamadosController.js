@@ -28,11 +28,11 @@ function enderecoApiJava(caminho) {
     return new URL(caminho, base);
 }
 
-function consultarApiJava(url) {
+function consultarApiJava(url, timeoutMs = 15000) {
     return fetch(url, {
         headers: { Accept: "application/json" },
         redirect: "error",
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(timeoutMs)
     });
 }
 
@@ -60,7 +60,7 @@ async function consultarOperacional(req, res) {
     }
 
     try {
-        const resposta = await consultarApiJava(url);
+        const resposta = await consultarApiJava(url, 45000);
         if (!resposta.ok) {
             return res.status(resposta.status).json({ mensagem: "A API Java não conseguiu retornar o indicador." });
         }

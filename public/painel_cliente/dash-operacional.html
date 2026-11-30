@@ -807,7 +807,9 @@
                             const sla = window.slaFabricante ?? 0;
                             // O endpoint espera um inteiro para o parâmetro sla
                             const slaApi = Math.round(sla);
-                            buscarJavaChamados(`/jira/sla/tempo-medio-por-hospital?inicio=${inicio}&fim=${fim}&sla=${slaApi}`)
+                            const parametros = new URLSearchParams({ inicio, fim });
+                            if (Number.isFinite(slaApi) && slaApi > 0) parametros.set("sla", slaApi);
+                            buscarJavaChamados(`/jira/sla/tempo-medio-por-hospital?${parametros}`)
                                 .then(resposta => {
                                     if (!resposta.ok) {
                                         throw new Error("Erro HTTP: " + resposta.status);
@@ -954,10 +956,29 @@
             elemento.textContent = `Jira Service Management • Sincronizado às ${hora}`;
         }
 
+        const filaConsultasOperacionais = [];
+        let consultasOperacionaisAtivas = 0;
+
+        function processarFilaOperacional() {
+            while (consultasOperacionaisAtivas < 2 && filaConsultasOperacionais.length) {
+                const { caminho, resolve, reject } = filaConsultasOperacionais.shift();
+                consultasOperacionaisAtivas++;
+                fetch(`/chamados/operacional${caminho}`, {
+                    headers: { Accept: "application/json" }
+                }).then(resposta => {
+                    if (resposta.status === 401) window.location.replace("../login.html");
+                    resolve(resposta);
+                }, reject).finally(() => {
+                    consultasOperacionaisAtivas--;
+                    processarFilaOperacional();
+                });
+            }
+        }
+
         function buscarJavaChamados(caminho) {
-            const token = localStorage.getItem("token");
-            return fetch(`/chamados/operacional${caminho}`, {
-                headers: { Accept: "application/json", Authorization: `Bearer ${token || ""}` }
+            return new Promise((resolve, reject) => {
+                filaConsultasOperacionais.push({ caminho, resolve, reject });
+                processarFilaOperacional();
             });
         }
 
@@ -973,7 +994,7 @@
         // Atualiza todos os textos que mostram o SLA contratual vigente
         function atualizarSlaFabricante(minutos) {
             const valor = Number(minutos);
-            if (!Number.isFinite(valor)) return;
+            if (!Number.isFinite(valor) || valor <= 0) return;
 
             window.slaFabricante = valor;
 
@@ -1135,7 +1156,7 @@
                     atualizarSlaFabricante(minutosApi);
 
                     const campo = document.getElementById("sla_contratual");
-                    if (campo) campo.value = minutosApi.toFixed(1);
+                    if (campo && Number.isFinite(minutosApi) && minutosApi > 0) campo.value = minutosApi.toFixed(1);
 
                 })
 

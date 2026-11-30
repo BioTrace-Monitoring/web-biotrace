@@ -134,12 +134,18 @@ function processarTrajetos() {
     }
 }
 
+async function consultarComSessao(url, opcoes) {
+    const resposta = await fetch(url, opcoes);
+    if (resposta.status === 401) {
+        window.location.replace("../login.html");
+        throw new Error("Faça login novamente para continuar.");
+    }
+    return resposta;
+}
+
 async function carregarTrajeto(chave) {
     try {
-        const token = localStorage.getItem("token");
-        const resposta = await fetch(`/mapa/trajeto/${chave}`, {
-            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
-        });
+        const resposta = await consultarComSessao(`/mapa/trajeto/${chave}`);
         const dados = await resposta.json();
         if (!resposta.ok) throw new Error(dados.mensagem || "Trajeto indisponível.");
         trajetos.set(chave, { rota: dados });
@@ -449,14 +455,11 @@ function criarMarcador(lat, lng, tipo, texto, titulo) {
 async function carregarLocaisEmpresa() {
     try {
         const idUsuario = Number(localStorage.getItem("ID_USUARIO"));
-        const token = localStorage.getItem("token");
-        if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0 || !token) {
+        if (!Number.isSafeInteger(idUsuario) || idUsuario <= 0) {
             throw new Error("Faça login novamente para carregar os locais da sua empresa.");
         }
 
-        const resposta = await fetch(`/mapa/locais/${idUsuario}`, {
-            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
-        });
+        const resposta = await consultarComSessao(`/mapa/locais/${idUsuario}`);
         const dados = await resposta.json();
         if (!resposta.ok) {
             throw new Error(dados?.mensagem || dados?.erro || "Não foi possível carregar os locais da empresa.");
@@ -540,14 +543,13 @@ function renderizarMapa(chamado, baseAtualId) {
 
 async function requisitarCriterios(criterios) {
     const empresa = Number(localStorage.getItem("FK_EMPRESA"));
-    const token = localStorage.getItem("token");
-    if (!Number.isSafeInteger(empresa) || empresa <= 0 || !token) {
+    if (!Number.isSafeInteger(empresa) || empresa <= 0) {
         throw new Error("Faça login para acessar os critérios.");
     }
 
-    const headers = { Accept: "application/json", Authorization: `Bearer ${token}` };
+    const headers = { Accept: "application/json" };
     if (criterios) headers["Content-Type"] = "application/json";
-    const resposta = await fetch(`/chamados/${empresa}/criterios`, {
+    const resposta = await consultarComSessao(`/chamados/${empresa}/criterios`, {
         method: criterios ? "PUT" : "GET",
         headers,
         cache: "no-store",
@@ -643,8 +645,7 @@ async function consultarChamadosEmpresa(manual = false) {
     if (botao.disabled) return;
     const status = document.getElementById("chamados-api-status");
     const idEmpresa = Number(localStorage.getItem("FK_EMPRESA"));
-    const token = localStorage.getItem("token");
-    if (!Number.isSafeInteger(idEmpresa) || idEmpresa <= 0 || !token) {
+    if (!Number.isSafeInteger(idEmpresa) || idEmpresa <= 0) {
         status.textContent = "Faça login para consultar os chamados da empresa.";
         estadoChamados = "erro";
         renderizarHospitais(agruparHospitais([]), 0);
@@ -654,8 +655,7 @@ async function consultarChamadosEmpresa(manual = false) {
     botao.disabled = true;
     status.textContent = "Consultando o Jira…";
     try {
-        const resposta = await fetch(`/chamados/${idEmpresa}`, {
-            headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+        const resposta = await consultarComSessao(`/chamados/${idEmpresa}`, {
             cache: "no-store"
         });
         const dados = await resposta.json();
