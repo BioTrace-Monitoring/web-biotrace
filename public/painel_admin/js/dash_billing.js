@@ -72,12 +72,16 @@ async function carregarDados() {
         $('period').disabled = true;
 
         const resposta = await fetch('/billing/custos', {
-            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
             cache: 'no-store'
         });
 
+        if (resposta.status === 401) {
+            window.location.replace('../login.html');
+            return;
+        }
         if (!resposta.ok) {
-            throw new Error(`Erro HTTP: ${resposta.status}`);
+            const erro = await resposta.json().catch(() => null);
+            throw new Error(erro?.erro || `Erro HTTP: ${resposta.status}`);
         }
 
         const resultado = await resposta.json();
@@ -971,10 +975,13 @@ async function atualizarDados() {
 
     try {
         const resposta = await fetch('/billing/atualizar', {
-            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
             method: 'POST'
         });
 
+        if (resposta.status === 401) {
+            window.location.replace('../login.html');
+            return;
+        }
         const resultado = await resposta.json();
 
         if (!resposta.ok) {

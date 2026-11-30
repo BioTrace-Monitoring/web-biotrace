@@ -1,10 +1,9 @@
 var express = require("express");
 var router = express.Router();
 var billingController = require("../controllers/billingController");
-var { verificarToken, verificarCargo } = require("../middlewares/authMiddleware");
+var { verificarSessao } = require("../middlewares/sessaoMiddleware");
 
-// Restringir o acesso ao ambiente de testes local
-function verificarAcessoLocal(req, res, next) {
+function verificarAcessoBilling(req, res, next) {
     var endereco = req.socket.remoteAddress;
 
     var acessoLocal =
@@ -12,7 +11,9 @@ function verificarAcessoLocal(req, res, next) {
         endereco === "::1" ||
         endereco === "::ffff:127.0.0.1";
 
-    if (process.env.BILLING_TESTE_LOCAL !== "true" || !acessoLocal) {
+    var habilitado = process.env.AMBIENTE_PROCESSO === "producao" ||
+        (process.env.BILLING_TESTE_LOCAL === "true" && acessoLocal);
+    if (!habilitado || Number(req.usuario.fk_empresa) !== 1 || req.usuario.cargo !== "BioTrace") {
         return res.status(403).json({
             erro: "Acesso não autorizado."
         });
@@ -21,7 +22,7 @@ function verificarAcessoLocal(req, res, next) {
     next();
 }
 
-router.use(verificarAcessoLocal, verificarToken, verificarCargo(["BioTrace"]));
+router.use(verificarSessao, verificarAcessoBilling);
 
 router.get("/custos", billingController.buscarCustos);
 router.post("/atualizar", billingController.atualizarCustos);
