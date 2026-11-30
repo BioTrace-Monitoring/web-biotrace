@@ -1188,6 +1188,7 @@
                     qtdRechamado = dados.totalRechamadas;
 
                     let taxaRechamado = (qtdRechamado / qtdChamados) * 100;
+                    taxaRechamado = taxaRechamado.toFixed(2);
 
                     document.getElementById("porcentagem_rechamada").textContent =
                         taxaRechamado + "%";
