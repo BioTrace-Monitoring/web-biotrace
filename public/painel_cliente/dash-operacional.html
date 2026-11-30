@@ -128,9 +128,7 @@
                                         <span id="sincronizado_em">Jira Service Management</span>
                                     </span>
                                 </div>
-                                <p class="font-body-sm text-body-sm text-on-surface-variant">Gestão em tempo real de
-                                    intervenções em
-                                    ventiladores pulmonares de UTI • Plantão dedicado por hospital</p>
+                                
                             </div>
                             <div class="flex items-center gap-space-sm flex-wrap self-start md:self-auto">
                                 <!-- Date Selector Pills -->
@@ -151,7 +149,7 @@
                                     <label for="sla_contratual"
                                         class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap">SLA
                                         contratual</label>
-                                    <input id="sla_contratual" type="number" min="1" step="0.1" inputmode="decimal"
+                                    <input id="sla_contratual" type="number" min="1" step="1" inputmode="numeric"
                                         placeholder="—"
                                         class="w-16 bg-surface-container-lowest border border-surface-container rounded px-2 py-1 text-on-surface font-label-sm text-label-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
                                     <span class="font-label-sm text-label-sm text-outline">min</span>
@@ -260,8 +258,6 @@
                                 <div
                                     class="flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm pt-space-xs border-t border-slate-50">
                                     <span id="qtd_rechamadas">— casos de rechamada</span>
-                                    <span class="text-emerald-700 font-label-sm text-label-sm font-semibold">Meta
-                                        contratual</span>
                                 </div>
                             </div>
                         </div>
@@ -274,11 +270,11 @@
                                     <h2
                                         class="font-headline-md text-headline-md text-on-surface flex items-center gap-2">
                                         <span class="material-symbols-outlined text-primary text-[22px]">insights</span>
-                                        Suíte Analítica Operacional da Gestora
+                                        Dashboard Analítica Operacional
                                     </h2>
                                     <p class="font-body-sm text-body-sm text-on-surface-variant">Métricas consolidadas
                                         de campo, curvas de
-                                        SLA e telemetria de ventiladores pulmonares</p>
+                                        SLA e telemetria de equipamentos hospitalares</p>
                                 </div>
                                 <div class="flex items-center gap-2 text-label-sm font-semibold text-outline">
                                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Canais de telemetria
@@ -435,7 +431,7 @@
                                         Qualidade por Técnico</h2>
                                     <p class="font-body-sm text-body-sm text-on-surface-variant">Escala presencial de
                                         campo: Alocação única
-                                        por centro hospitalar (<span id="equipe_qtd_servico">—</span> técnicos em serviço)</p>
+                                        por centro hospitalar (<span id="equipe_qtd_servico">—</span> técnicos no período)</p>
                                 </div>
                                 <div class="flex items-center gap-space-sm self-start sm:self-auto">
                                     <span
@@ -465,7 +461,7 @@
                                     <tbody
                                         id="tabelaEquipeEmAndamento"
                                         class="divide-y divide-surface-container font-body-md text-body-md text-on-surface">
-                                        <!-- Linhas renderizadas dinamicamente por buscarEquipeEmAndamento() -->
+                                        <!-- Linhas renderizadas dinamicamente por buscarDesempenhoEquipe() -->
                                     </tbody>
                                 </table>
                             </div>
@@ -948,6 +944,15 @@
             elemento.textContent = `Jira Service Management • Sincronizado às ${hora}`;
         }
 
+        // Acrescenta ?sla=MINUTOS quando o usuário escolheu um teto próprio
+        function urlComSla(url) {
+            if (!window.slaContratualAlterado) return url;
+            const minutos = Math.round(Number(window.slaFabricante));
+            if (!Number.isFinite(minutos) || minutos <= 0) return url;
+            const separador = url.includes("?") ? "&" : "?";
+            return `${url}${separador}sla=${minutos}`;
+        }
+
         // Atualiza todos os textos que mostram o SLA contratual vigente
         function atualizarSlaFabricante(minutos) {
             const valor = Number(minutos);
@@ -983,6 +988,16 @@
             return { inicio: formatarData(inicio), fim: formatarData(fim) };
         }
 
+        // O backend usa "semanal" onde o seletor da página mostra "Semana"
+        function periodoParaApi(periodo) {
+            return periodo === "semana" ? "semanal" : (periodo || "hoje");
+        }
+
+        function rotuloPeriodoAtual() {
+            const rotulos = { hoje: "hoje", ontem: "ontem", semana: "últimos 7 dias" };
+            return rotulos[periodoAtual || "hoje"] || "período selecionado";
+        }
+
         function configurarCampoSla() {
             const campo = document.getElementById("sla_contratual");
             if (!campo) return;
@@ -1008,7 +1023,8 @@
                 return;
             }
 
-            const minutos = Number(texto.replace(",", "."));
+            // O endpoint do comparativo recebe minutos inteiros
+            const minutos = Math.round(Number(texto.replace(",", ".")));
             if (!Number.isFinite(minutos) || minutos <= 0) {
                 campo.value = (window.slaFabricante ?? 0).toFixed(1);
                 return;
@@ -1018,9 +1034,8 @@
             atualizarSlaFabricante(minutos);
             campo.value = minutos.toFixed(1);
 
-            const { inicio, fim } = obterIntervaloPeriodo(periodoAtual || "hoje");
-            // Recalcula o comparativo de TMR com o teto informado pelo usuário
-            buscarTmrPorHospital(inicio, fim);
+            // Recarrega todas as métricas que aceitam o SLA informado
+            obterData(periodoAtual || "hoje");
         }
 
         let periodoAtual;
@@ -1039,7 +1054,7 @@
             buscarDadosChartStatus(dataInicio, dataFim);
             buscarChamadosPorHospital(dataInicio, dataFim);
             buscarTmrPorHospital(dataInicio, dataFim);
-            buscarEquipeEmAndamento();
+            buscarDesempenhoEquipe();
             atualizarSincronizacao();
         }
 
@@ -1078,7 +1093,7 @@
 
         function buscarSla() {
 
-            return fetch("http://localhost:8080/jira/sla/empresa")
+            return fetch(urlComSla("http://localhost:8080/jira/sla/empresa"))
 
                 .then(resposta => {
 
@@ -1145,10 +1160,11 @@
         }
 
 
-        // Quadro "Produtividade e Qualidade por Técnico" — plantão em andamento
-        function buscarEquipeEmAndamento() {
+        // Quadro "Produtividade e Qualidade por Técnico" — desempenho da equipe no período
+        function buscarDesempenhoEquipe() {
 
-            fetch("http://localhost:8080/api/dashboard/equipe/em-andamento")
+            const periodoApi = periodoParaApi(periodoAtual);
+            fetch(urlComSla(`http://localhost:8080/api/dashboard/equipe?periodo=${periodoApi}`))
 
                 .then(resposta => {
 
@@ -1168,12 +1184,12 @@
 
                     document.getElementById("equipe_qtd_servico").textContent = funcionarios.length;
                     document.getElementById("equipe_resumo").textContent =
-                        `Exibindo ${funcionarios.length} de ${dados.totalEmAndamento ?? funcionarios.length} técnicos biomédicos em atendimento hoje`;
+                        `Exibindo ${funcionarios.length} técnicos biomédicos • ${rotuloPeriodoAtual()}`;
                     document.getElementById("equipe_protocolo").textContent =
                         `Jira Service Management • SLA Fabricante ${(window.slaFabricante ?? 0).toFixed(1)} min`;
 
                     if (funcionarios.length === 0) {
-                        tabela.innerHTML = `<tr><td colspan="6" class="py-space-lg px-space-md text-center text-on-surface-variant font-label-sm text-label-sm">Nenhum técnico com chamado em andamento no momento.</td></tr>`;
+                        tabela.innerHTML = `<tr><td colspan="6" class="py-space-lg px-space-md text-center text-on-surface-variant font-label-sm text-label-sm">Nenhum técnico encontrado para o período selecionado.</td></tr>`;
                         return;
                     }
 
@@ -1193,10 +1209,10 @@
                 })
 
                 .catch(erro => {
-                    console.error("Erro ao buscar equipe em andamento:", erro);
+                    console.error("Erro ao buscar desempenho da equipe:", erro);
                     const tabela = document.getElementById("tabelaEquipeEmAndamento");
                     if (tabela) {
-                        tabela.innerHTML = `<tr><td colspan="6" class="py-space-lg px-space-md text-center text-on-surface-variant font-label-sm text-label-sm">Não foi possível carregar os técnicos em plantão.</td></tr>`;
+                        tabela.innerHTML = `<tr><td colspan="6" class="py-space-lg px-space-md text-center text-on-surface-variant font-label-sm text-label-sm">Não foi possível carregar a equipe.</td></tr>`;
                     }
                 });
         }
@@ -1258,7 +1274,7 @@
                 ? "bg-surface-container-high text-primary"
                 : "bg-error-container text-on-error-container";
             const status = configuracaoStatusPlantao(funcionario);
-            const hospital = funcionario.hospitalEmAndamento || "Sem hospital vinculado";
+            const hospital = funcionario.hospitalEmAndamento || "—";
 
             return `
                                         <tr class="${destaqueErro ? "hover:bg-error-container/10 transition-colors bg-error-container/5" : "hover:bg-surface-container-low/50 transition-colors"}">
@@ -1332,7 +1348,7 @@
         }
 
         function buscarAderenciaSla(inicio, fim) {
-            fetch(`http://localhost:8080/jira/sla/aderencia?inicio=${inicio}&fim=${fim}`)
+            fetch(urlComSla(`http://localhost:8080/jira/sla/aderencia?inicio=${inicio}&fim=${fim}`))
                 .then(resposta => {
                     if (!resposta.ok) {
                         throw new Error("Erro ao consultar chamados abertos");
@@ -1358,7 +1374,7 @@
 
         function buscarTempoMedioEquipe(inicio, fim) {
 
-            fetch(`http://localhost:8080/jira/sla/tempo-medio-periodo?inicio=${inicio}&fim=${fim}`)
+            fetch(urlComSla(`http://localhost:8080/jira/sla/tempo-medio-periodo?inicio=${inicio}&fim=${fim}`))
 
                 .then(resposta => {
 

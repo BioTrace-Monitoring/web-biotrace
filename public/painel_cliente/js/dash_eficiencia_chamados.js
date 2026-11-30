@@ -4,7 +4,6 @@ let chamadoSelecionadoId = null;
 let mapa = null;
 let marcadores = [];
 let linhaTrajeto = null;
-let funcionariosCadastrados = [];
 const trajetos = new Map();
 const filaTrajetos = [];
 let consultasTrajeto = 0;
@@ -58,41 +57,14 @@ function normalizarNomeHospital(nome) {
     return (nome ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
 }
 
-function partesNomeFuncionario(nome) {
-    return (nome ?? "").normalize("NFD").replace(/\p{M}/gu, "")
-        .toLocaleLowerCase("pt-BR").match(/[\p{L}\p{N}]+/gu) ?? [];
-}
-
-function mesmoNomeFuncionario(a, b) {
-    const primeiro = partesNomeFuncionario(a);
-    const segundo = partesNomeFuncionario(b);
-    if (!primeiro.length || !segundo.length) return false;
-    if (primeiro.join(" ") === segundo.join(" ")) return true;
-
-    const [curto, longo] = primeiro.length <= segundo.length ? [primeiro, segundo] : [segundo, primeiro];
-    return new Set(curto).size >= 2 &&
-        (curto.length === longo.length || curto[0] === longo[0]) &&
-        curto.every(parte => longo.includes(parte));
-}
-
-function obterBaseFuncionario(funcionario) {
-    if (!funcionario) return undefined;
-    if (funcionario.baseId != null) return obterLocal("bases", funcionario.baseId);
-    const cadastrados = funcionariosCadastrados.filter(item => mesmoNomeFuncionario(item.nome, funcionario.nome));
-    if (cadastrados.length !== 1) return undefined;
-
-    const [cadastro] = cadastrados;
-    const contasJira = funcionarios.filter(item => mesmoNomeFuncionario(item.nome, cadastro.nome));
-    return contasJira.length === 1 ? obterLocal("bases", cadastro.baseId) : undefined;
-}
-
-function obterLocaisTrajeto(chamado, funcionario) {
-    const base = chamado?.baseId == null ? obterBaseFuncionario(funcionario) : obterLocal("bases", chamado.baseId);
+function obterLocaisTrajeto(chamado, baseAtualId) {
+    const previa = Boolean(chamado && chamado.baseId == null && baseAtualId != null);
+    const base = obterLocal("bases", previa ? baseAtualId : chamado?.baseId);
     const nome = normalizarNomeHospital(chamado?.nomeHospital);
     const hospitais = nome ? locaisEmpresa?.hospitais.filter(item => normalizarNomeHospital(item.nome) === nome) : [];
     const hospital = hospitais?.length === 1 ? hospitais[0] : undefined;
     return {
-        base, hospital,
+        base, hospital, previa,
         chave: temCoordenadas(base) && temCoordenadas(hospital) ? `${base.id}/${hospital.id}` : null
     };
 }
@@ -107,8 +79,8 @@ function obterTempoTotal(chamado) {
     return Number.isFinite(intervalo) && intervalo >= 0 ? intervalo : null;
 }
 
-function obterTempos(chamado, funcionario) {
-    const { chave } = obterLocaisTrajeto(chamado, funcionario);
+function obterTempos(chamado) {
+    const { chave } = obterLocaisTrajeto(chamado);
     const trajeto = trajetos.get(chave);
     const deslocamento = trajeto?.rota ? trajeto.rota.duracaoSegundos / 60 : null;
     const total = obterTempoTotal(chamado);
@@ -220,7 +192,7 @@ function renderizarFuncionarios(tecnicos) {
     const lista = document.getElementById("employee-list");
     lista.replaceChildren(...tecnicos.map(({ funcionario, resumo }) =>
         criarOpcao("employee-option", `${funcionario.nome} · ${formatarMinutos(resumo.tempo)}`,
-            [funcionario.cargo, "Tempo no local"].filter(Boolean).join(" · "),
+            [funcionario.cargo, resumo.noLocal ? "Tempo no local" : "Tempo total"].filter(Boolean).join(" · "),
             resumo.tempo, funcionario.id === funcionarioSelecionadoId, () => {
                 funcionarioSelecionadoId = funcionario.id;
                 chamadoSelecionadoId = null;
@@ -231,7 +203,7 @@ function renderizarFuncionarios(tecnicos) {
     if (!tecnicos.length && estadoChamados === "pronto") {
         lista.textContent = consultasTrajeto
             ? "Calculando tempos no local…"
-            : "Nenhum técnico com mediana no local para estes filtros.";
+            : "Nenhum técnico com duração válida para estes filtros.";
     }
 }
 
@@ -309,25 +281,25 @@ function renderizarPainel() {
         const chamados = obterChamadosFuncionario(funcionario, meses, filtro)
             .filter(chamado => obterTempoTotal(chamado) !== null);
         const tempos = chamados.map(chamado => {
-            enfileirarTrajeto(obterLocaisTrajeto(chamado, funcionario).chave);
-            return obterTempos(chamado, funcionario);
+            enfileirarTrajeto(obterLocaisTrajeto(chamado).chave);
+            return obterTempos(chamado);
         });
         return { funcionario, chamados, tempos, resumo: resumirAtendimentos(tempos) };
     });
     const ordem = document.getElementById("employee-sort").value;
-    const visiveis = tecnicos.filter(({ resumo }) => resumo.noLocal).sort((a, b) =>
+    const visiveis = tecnicos.filter(({ resumo }) => resumo.tempo !== null).sort((a, b) =>
         ordem === "asc" ? a.resumo.tempo - b.resumo.tempo : b.resumo.tempo - a.resumo.tempo
     );
     const selecionado = visiveis.find(({ funcionario }) => funcionario.id === funcionarioSelecionadoId) ?? visiveis[0];
     const funcionario = selecionado?.funcionario;
-    const base = obterBaseFuncionario(funcionario);
+    const base = obterLocal("bases", funcionario?.baseId);
     if (funcionarioSelecionadoId !== (funcionario?.id ?? null)) chamadoSelecionadoId = null;
     funcionarioSelecionadoId = funcionario?.id ?? null;
     const chamados = selecionado?.chamados ?? [];
     const chamadoAtual = chamados.find(chamado => chamado.id === chamadoSelecionadoId) || chamados[0];
     chamadoSelecionadoId = chamadoAtual?.id ?? null;
 
-    if (chamadoAtual) enfileirarTrajeto(obterLocaisTrajeto(chamadoAtual, funcionario).chave, true);
+    if (chamadoAtual) enfileirarTrajeto(obterLocaisTrajeto(chamadoAtual, funcionario.baseId).chave, true);
     processarTrajetos();
 
     const temposFuncionario = selecionado?.tempos ?? [];
@@ -349,10 +321,10 @@ function renderizarPainel() {
     renderizarAtendimentoMaisDemorado(chamados, temposFuncionario, resumoFuncionario.noLocal);
     document.getElementById("history-count").textContent = String(chamados.length);
 
-    renderizarChamados(chamados, funcionario);
+    renderizarChamados(chamados);
     renderizarFuncionarios(visiveis);
     renderizarHospitais(hospitais, chamadosEquipe.length);
-    if (locaisEmpresa) renderizarMapa(chamadoAtual, funcionario);
+    if (locaisEmpresa) renderizarMapa(chamadoAtual, funcionario?.baseId);
 }
 
 function agruparHospitais(chamados) {
@@ -404,12 +376,12 @@ function renderizarHospitais(hospitais, total) {
     }));
 }
 
-function renderizarChamados(chamados, funcionario) {
+function renderizarChamados(chamados) {
     const lista = document.getElementById("call-list");
     const posicaoDaRolagem = lista.scrollTop;
     lista.replaceChildren(...chamados.map(chamado => {
         const titulo = [chamado.id, chamado.equipamento].filter(Boolean).join(" · ");
-        const { noLocal, total } = obterTempos(chamado, funcionario);
+        const { noLocal, total } = obterTempos(chamado);
         const tempo = noLocal ?? total;
         const rotuloTempo = noLocal !== null ? "No local" : "Tempo total";
         const descricao = [chamado.nomeHospital ?? "Hospital não informado", formatarData(chamado.resolvidoEm),
@@ -512,26 +484,7 @@ async function carregarLocaisEmpresa() {
     }
 }
 
-async function carregarAlocacoes() {
-    const empresa = Number(localStorage.getItem("FK_EMPRESA"));
-    const token = localStorage.getItem("token");
-    if (!Number.isSafeInteger(empresa) || empresa <= 0 || !token) return;
-
-    try {
-        const resposta = await fetch(`/bases/${empresa}/funcionarios`, {
-            headers: { Accept: "application/json", Authorization: `Bearer ${token}` }
-        });
-        if (!resposta.ok) return;
-        const dados = await resposta.json();
-        if (!Array.isArray(dados)) return;
-        funcionariosCadastrados = dados;
-        renderizarPainel();
-    } catch {
-        // A base informada pelo chamado ou pelo Jira ainda pode ser usada.
-    }
-}
-
-function renderizarMapa(chamado, funcionario) {
+function renderizarMapa(chamado, baseAtualId) {
     inicializarMapa();
     if (!mapa) {
         document.getElementById("route-status").textContent = "Não foi possível carregar o mapa.";
@@ -543,7 +496,7 @@ function renderizarMapa(chamado, funcionario) {
     linhaTrajeto?.remove();
     linhaTrajeto = null;
 
-    const { base, hospital, chave } = obterLocaisTrajeto(chamado, funcionario);
+    const { base, hospital, chave, previa } = obterLocaisTrajeto(chamado, baseAtualId);
     const trajeto = trajetos.get(chave);
     const locais = [...locaisEmpresa.bases, ...locaisEmpresa.hospitais];
     const localizacoesValidas = locais.filter(temCoordenadas);
@@ -553,7 +506,9 @@ function renderizarMapa(chamado, funcionario) {
             local.tipo === "base" ? "B" : "H", local.nome);
     }
     if (trajeto?.rota) {
-        linhaTrajeto = L.geoJSON(trajeto.rota.geometria, { style: { color: "#7344ae", weight: 5 } }).addTo(mapa);
+        const style = { color: "#7344ae", weight: 5 };
+        if (previa) style.dashArray = "8 6";
+        linhaTrajeto = L.geoJSON(trajeto.rota.geometria, { style }).addTo(mapa);
         mapa.fitBounds(linhaTrajeto.getBounds(), { padding: [24, 24], maxZoom: 15 });
     } else if (chave) {
         mapa.fitBounds([[base.latitude, base.longitude], [hospital.latitude, hospital.longitude]],
@@ -567,17 +522,42 @@ function renderizarMapa(chamado, funcionario) {
     document.getElementById("route-summary").textContent = chamado
         ? `${base?.nome ?? "Base indisponível"} → ${hospital?.nome ?? chamado.nomeHospital ?? "Hospital não informado"}`
         : `Bases e hospitais da empresa ${locaisEmpresa.empresaId}`;
-    const deslocamento = chamado ? obterTempos(chamado, funcionario).deslocamento : null;
+    const deslocamento = trajeto?.rota ? trajeto.rota.duracaoSegundos / 60 : null;
     document.getElementById("route-estimate-title").textContent = chamado
-        ? (Number.isFinite(deslocamento) ? `Deslocamento estimado: ${formatarMinutos(deslocamento)}` :
-            "Deslocamento sem estimativa")
+        ? `${previa ? "Prévia pela base atual" : "Deslocamento estimado"}: ${formatarMinutos(deslocamento)}`
         : `${localizacoesValidas.length} locais com coordenadas`;
     let status = locais.length > localizacoesValidas.length ? "Alguns locais estão sem coordenadas." : "";
-    if (chamado && !base) status = "Não foi encontrada uma base para o responsável. Confira o nome e a alocação dele no cadastro.";
+    if (chamado && !base) status = "Não foi encontrada uma base para o responsável. Confira se há uma alocação registrada na data do atendimento.";
     else if (chamado && !hospital) status = "O hospital do chamado precisa corresponder a um hospital cadastrado.";
     else if (chamado && !chave) status = "Faltam coordenadas para a base ou o hospital deste chamado.";
     if (trajeto && !trajeto.rota) status = trajeto.erro ?? "Calculando trajeto viário…";
+    if (previa && base) {
+        status = ["Base histórica indisponível. A prévia usa a base atual e fica fora dos indicadores.", status]
+            .filter(Boolean).join(" ");
+    }
     document.getElementById("route-status").textContent = status;
+}
+
+async function requisitarCriterios(criterios) {
+    const empresa = Number(localStorage.getItem("FK_EMPRESA"));
+    const token = localStorage.getItem("token");
+    if (!Number.isSafeInteger(empresa) || empresa <= 0 || !token) {
+        throw new Error("Faça login para acessar os critérios.");
+    }
+
+    const headers = { Accept: "application/json", Authorization: `Bearer ${token}` };
+    if (criterios) headers["Content-Type"] = "application/json";
+    const resposta = await fetch(`/chamados/${empresa}/criterios`, {
+        method: criterios ? "PUT" : "GET",
+        headers,
+        cache: "no-store",
+        body: criterios ? JSON.stringify(criterios) : undefined
+    });
+    const dados = await resposta.json().catch(() => null);
+    if (!resposta.ok || !Number.isInteger(dados?.eficiente) || !Number.isInteger(dados?.intermediario)) {
+        throw new Error(dados?.mensagem || "Não foi possível acessar os critérios de eficiência.");
+    }
+    return dados;
 }
 
 function configurarCriterios() {
@@ -585,6 +565,17 @@ function configurarCriterios() {
     const saveButton = document.getElementById("save-criteria");
     const eficiente = document.getElementById("efficient-limit");
     const intermediario = document.getElementById("attention-limit");
+    const status = document.getElementById("save-message");
+
+    requisitarCriterios().then(dados => {
+        limites = dados;
+        renderizarCriterios();
+        renderizarPainel();
+        editButton.disabled = false;
+    }).catch(erro => {
+        status.classList.add("erro");
+        status.textContent = erro.message;
+    });
 
     const atualizarRascunho = (limiteAlterado) => {
         let eficienteRascunho = Number(eficiente.value);
@@ -611,6 +602,8 @@ function configurarCriterios() {
     };
 
     editButton.addEventListener("click", () => {
+        status.classList.remove("erro");
+        status.textContent = "";
         eficiente.disabled = false;
         intermediario.disabled = false;
         editButton.hidden = true;
@@ -620,15 +613,28 @@ function configurarCriterios() {
     eficiente.addEventListener("input", () => atualizarRascunho("efficient"));
     intermediario.addEventListener("input", () => atualizarRascunho("intermediate"));
 
-    saveButton.addEventListener("click", () => {
-        limites.eficiente = Number(eficiente.value);
-        limites.intermediario = Number(intermediario.value);
+    saveButton.addEventListener("click", async () => {
+        const novosLimites = { eficiente: Number(eficiente.value), intermediario: Number(intermediario.value) };
+        saveButton.disabled = true;
         eficiente.disabled = true;
         intermediario.disabled = true;
-        editButton.hidden = false;
-        saveButton.hidden = true;
-        document.getElementById("save-message").textContent = "Critérios atualizados.";
-        renderizarPainel();
+        status.classList.remove("erro");
+        status.textContent = "Salvando critérios…";
+        try {
+            limites = await requisitarCriterios(novosLimites);
+            renderizarCriterios();
+            renderizarPainel();
+            editButton.hidden = false;
+            saveButton.hidden = true;
+            status.textContent = "Critérios salvos.";
+        } catch (erro) {
+            status.classList.add("erro");
+            status.textContent = erro.message;
+            eficiente.disabled = false;
+            intermediario.disabled = false;
+        } finally {
+            saveButton.disabled = false;
+        }
     });
 }
 
@@ -687,6 +693,5 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("refresh-jira").addEventListener("click", () => consultarChamadosEmpresa(true));
     renderizarPainel();
     carregarLocaisEmpresa();
-    carregarAlocacoes();
     consultarChamadosEmpresa();
 });
