@@ -4,18 +4,19 @@
 
 1. O login guarda `ID_USUARIO`, `FK_EMPRESA` e o token no navegador. O [JavaScript da dashboard](public/painel_cliente/js/dash_eficiencia_chamados.js) lê esses valores e dispara duas requisições em paralelo.
 2. **`GET /mapa/locais/:idUsuario`** confere o usuário do token, consulta o MySQL e devolve `empresaId`, `bases` e `hospitais`. O backend transforma CEP e número em coordenadas usando ViaCEP e serviços de geocodificação. A tela usa os locais retornados para montar o mapa. [Rota](src/routes/mapa.js) · [Controller](src/controllers/localizacaoController.js) · [SQL](src/models/localizacaoModel.js)
-3. **`GET /chamados/:idEmpresa`** confere a empresa do token, coloca o ID no endereço configurado e faz um GET para a API Java. A API Java consulta o Jira e devolve os funcionários com seus chamados concluídos. O Express valida a resposta, calcula os tempos e envia os dados para a dashboard. [Rota](src/routes/chamados.js) · [Controller](src/controllers/chamadosController.js)
+3. **`GET /chamados/:idEmpresa`** confere a empresa do token e consulta `/jira/chamados` na API Java. A API Java consulta o Jira e devolve os funcionários com seus chamados concluídos. O Express valida a resposta, calcula os tempos e envia os dados para a dashboard. [Rota](src/routes/chamados.js) · [Controller](src/controllers/chamadosController.js)
 4. A dashboard usa a data de resolução para filtrar os últimos 1, 3, 6 ou 12 meses. Ao selecionar um chamado, ela cruza os IDs do chamado com os cadastros do MySQL para mostrar sua base e seu hospital no mapa.
 
 ## O que a API Java precisa receber e devolver
 
-Configure o endereço abaixo no `.env.dev` em desenvolvimento ou no `.env` em produção. Reinicie o Express após editar o arquivo. Use um endereço que a máquina do Express consiga acessar e mantenha `{idEmpresa}` na posição esperada pelo Java. A chamada será um GET sem corpo, com `Accept: application/json` e prazo de 15 segundos. [Configuração do ambiente](app.js)
+Configure o endereço base no `.env.dev` em desenvolvimento ou no `.env` em produção. Use o DNS e a porta que o Express consegue acessar. A dashboard operacional também usa essa configuração e repassa ao Java os filtros de cada consulta. Reinicie o Express depois de editar o arquivo. [Configuração do ambiente](app.js)
 
 ```env
-JAVA_CHAMADOS_URL=http://192.168.1.50:8080/jira/chamados/{idEmpresa}
+JAVA_CHAMADOS_URL=http://dns-da-ec2:8080
+JAVA_CHAMADOS_EMPRESA_ID=7
 ```
 
-Para a empresa 7, o Java recebe `GET /jira/chamados/7`. Ele deve filtrar pela empresa e devolver um JSON como este:
+Para uma sessão da empresa configurada, o Java recebe `GET /jira/chamados` e devolve um JSON como este.
 
 ```json
 {

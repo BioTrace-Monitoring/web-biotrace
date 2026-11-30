@@ -568,7 +568,7 @@
 
                         // Atualiza a distribuição por hospital com os dados da API
                         window.buscarChamadosPorHospital = function (inicio, fim) {
-                            fetch(`http://localhost:8080/api/dashboard/chamados/por-hospital?inicio=${inicio}&fim=${fim}`)
+                            buscarJavaChamados(`/api/dashboard/chamados/por-hospital?inicio=${inicio}&fim=${fim}`)
                                 .then(resposta => {
                                     if (!resposta.ok) {
                                         throw new Error("Erro HTTP: " + resposta.status);
@@ -613,7 +613,7 @@
                         // Exposta no window porque é chamada por obterData() em outro <script>
                         window.buscarDadosChartStatus = function (inicio, fim) {
 
-                            fetch(`http://localhost:8080/api/dashboard/chamados?inicio=${inicio}&fim=${fim}`)
+                            buscarJavaChamados(`/api/dashboard/chamados?inicio=${inicio}&fim=${fim}`)
 
                                 .then(resposta => {
 
@@ -807,7 +807,7 @@
                             const sla = window.slaFabricante ?? 0;
                             // O endpoint espera um inteiro para o parâmetro sla
                             const slaApi = Math.round(sla);
-                            fetch(`http://localhost:8080/jira/sla/tempo-medio-por-hospital?inicio=${inicio}&fim=${fim}&sla=${slaApi}`)
+                            buscarJavaChamados(`/jira/sla/tempo-medio-por-hospital?inicio=${inicio}&fim=${fim}&sla=${slaApi}`)
                                 .then(resposta => {
                                     if (!resposta.ok) {
                                         throw new Error("Erro HTTP: " + resposta.status);
@@ -954,6 +954,13 @@
             elemento.textContent = `Jira Service Management • Sincronizado às ${hora}`;
         }
 
+        function buscarJavaChamados(caminho) {
+            const token = localStorage.getItem("token");
+            return fetch(`/chamados/operacional${caminho}`, {
+                headers: { Accept: "application/json", Authorization: `Bearer ${token || ""}` }
+            });
+        }
+
         // Acrescenta ?sla=MINUTOS quando o usuário escolheu um teto próprio
         function urlComSla(url) {
             if (!window.slaContratualAlterado) return url;
@@ -1075,8 +1082,8 @@
                 return;
             }
 
-            fetch(
-                `http://localhost:8080/api/dashboard/chamados/total?inicio=${inicio}&fim=${fim}`
+            buscarJavaChamados(
+                `/api/dashboard/chamados/total?inicio=${inicio}&fim=${fim}`
             )
                 .then(resposta => {
 
@@ -1103,7 +1110,7 @@
 
         function buscarSla() {
 
-            return fetch(urlComSla("http://localhost:8080/jira/sla/empresa"))
+            return buscarJavaChamados(urlComSla("/jira/sla/empresa"))
 
                 .then(resposta => {
 
@@ -1138,7 +1145,7 @@
         function buscarRechamada() {
 
             // A janela é definida pelo backend e devolvida em janelaDias
-            fetch("http://localhost:8080/jira/rechamada")
+            buscarJavaChamados("/jira/rechamada")
 
                 .then(resposta => {
 
@@ -1174,7 +1181,7 @@
         function buscarDesempenhoEquipe() {
 
             const periodoApi = periodoParaApi(periodoAtual);
-            fetch(urlComSla(`http://localhost:8080/api/dashboard/equipe?periodo=${periodoApi}`))
+            buscarJavaChamados(urlComSla(`/api/dashboard/equipe?periodo=${periodoApi}`))
 
                 .then(resposta => {
 
@@ -1320,7 +1327,7 @@
 
 
         function buscarTotalConcluidos(inicio, fim) {
-            fetch(`http://localhost:8080/api/dashboard/chamados/concluidos?inicio=${inicio}&fim=${fim}`)
+            buscarJavaChamados(`/api/dashboard/chamados/concluidos?inicio=${inicio}&fim=${fim}`)
                 .then(resposta => {
                     if (!resposta.ok) {
                         throw new Error("Erro ao consultar chamados concluídos");
@@ -1339,7 +1346,7 @@
         }
 
         function buscarTotalAbertos(inicio, fim) {
-            fetch(`http://localhost:8080/api/dashboard/chamados/abertos?inicio=${inicio}&fim=${fim}`)
+            buscarJavaChamados(`/api/dashboard/chamados/abertos?inicio=${inicio}&fim=${fim}`)
                 .then(resposta => {
                     if (!resposta.ok) {
                         throw new Error("Erro ao consultar chamados abertos");
@@ -1358,7 +1365,7 @@
         }
 
         function buscarAderenciaSla(inicio, fim) {
-            fetch(urlComSla(`http://localhost:8080/jira/sla/aderencia?inicio=${inicio}&fim=${fim}`))
+            buscarJavaChamados(urlComSla(`/jira/sla/aderencia?inicio=${inicio}&fim=${fim}`))
                 .then(resposta => {
                     if (!resposta.ok) {
                         throw new Error("Erro ao consultar chamados abertos");
@@ -1384,7 +1391,7 @@
 
         function buscarTempoMedioEquipe(inicio, fim) {
 
-            fetch(urlComSla(`http://localhost:8080/jira/sla/tempo-medio-periodo?inicio=${inicio}&fim=${fim}`))
+            buscarJavaChamados(urlComSla(`/jira/sla/tempo-medio-periodo?inicio=${inicio}&fim=${fim}`))
 
                 .then(resposta => {
 
