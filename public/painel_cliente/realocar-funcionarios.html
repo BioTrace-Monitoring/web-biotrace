@@ -14,7 +14,7 @@
     <script src="./js/dashboard.js" defer></script>
     <script src="./js/gestao_bases.js" defer></script>
   </head>
-  <body>
+  <body class="operations-page">
     <div class="app">
         <aside class="sidebar" id="sidebar">
             <div class="sidebar-header">
@@ -97,11 +97,13 @@
                     aria-controls="sidebar" aria-expanded="false">☰</button>
                 <img src="../assets/icons/BioTrace (4).png" alt="BioTrace" class="mobile-logo">
             </header>
-            <div class="page base-page">
+            <div class="page">
               <header class="page-header">
-                <div class="eyebrow"><span class="dot dot-purple"></span> Gestão de bases</div>
-                <h1>Realocar funcionários</h1>
-                <p>Selecione um funcionário e altere a base vinculada a ele.</p>
+                <div>
+                  <div class="eyebrow"><span class="dot dot-purple"></span> Gestão de bases</div>
+                  <h1>Realocar funcionários</h1>
+                  <p>Selecione um funcionário e altere a base vinculada a ele.</p>
+                </div>
               </header>
               <div class="base-layout base-layout-realocacao">
                 <form id="realocar-funcionarios" class="panel base-card base-form" aria-label="Realocar funcionários">

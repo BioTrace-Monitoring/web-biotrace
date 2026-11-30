@@ -210,8 +210,8 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
 .save-message.erro { color: var(--red); }
 .criteria-actions button:disabled { opacity: .65; cursor: default; }
 
-.efficiency-page {
-  --dashboard-gutter: clamp(10px, 1.25vw, 20px);
+.operations-page {
+  --page-gutter: clamp(10px, 1.25vw, 20px);
   --purple: #6935c1;
   --purple-dark: #472389;
   --purple-light: #f1e8ff;
@@ -223,15 +223,15 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
   font-family: Inter, Arial, sans-serif;
 }
 
-.efficiency-page .page {
+.operations-page .page {
   max-width: none;
-  padding: 0 var(--dashboard-gutter) 24px;
+  padding: 0 var(--page-gutter) 24px;
 }
 
-.efficiency-page .page-header {
+.operations-page .page-header {
   min-height: 142px;
   align-items: center;
-  margin-inline: calc(-1 * var(--dashboard-gutter));
+  margin-inline: calc(-1 * var(--page-gutter));
   padding: clamp(18px, 3vw, 30px);
   border-radius: 0;
   background: linear-gradient(115deg, #362064, #56319a 64%, #7040c1);
@@ -239,21 +239,21 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
   box-shadow: 0 12px 24px rgb(69 36 126 / 18%);
 }
 
-.efficiency-page .page-header h1 {
+.operations-page .page-header h1 {
   margin: 8px 0;
   font-size: clamp(24px, 3vw, 34px);
   line-height: 1.12;
   overflow-wrap: anywhere;
 }
 
-.efficiency-page .page-header .eyebrow,
-.efficiency-page .page-header p {
+.operations-page .page-header .eyebrow,
+.operations-page .page-header p {
   color: #f0e6ff;
   font-size: 11px;
 }
 
-.efficiency-page .page-header p { line-height: 1.5; }
-.efficiency-page .page-header .dot { background: #d4b2ff; }
+.operations-page .page-header p { line-height: 1.5; }
+.operations-page .page-header .dot { background: #d4b2ff; }
 .efficiency-page .jira-refresh-button {
   min-width: 162px;
   min-height: 48px;
@@ -264,7 +264,7 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
   font-size: 13px;
 }
 .efficiency-page .jira-refresh-button svg { width: 20px; height: 20px; }
-.efficiency-page .panel { border-radius: 14px; }
+.operations-page .panel { border-radius: 14px; }
 .efficiency-page .left-column { align-self: start; }
 .efficiency-page .employees { padding: 16px; }
 .efficiency-page h2 { color: #392553; font-size: 15px; font-weight: 700; }
@@ -353,7 +353,7 @@ select { width: 100%; height: 30px; padding: 0 9px; border: 1px solid var(--bord
   .employee-list { grid-template-columns: 1fr; }
   .period-filter { align-items: stretch; flex-direction: column; gap: 6px; }
   .period-filter select { width: 100%; }
-  .efficiency-page .page-header { min-height: 0; }
+  .operations-page .page-header { min-height: 0; }
 }
 
 @media (max-width: 420px) {
