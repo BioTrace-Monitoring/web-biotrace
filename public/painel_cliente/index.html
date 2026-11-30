@@ -159,8 +159,9 @@
                         <div>
                             <h2 id="tituloCaptura">Script de captura</h2>
                             <p>Use o script Python para coletar métricas dos equipamentos monitorados.</p>
+                            <p id="statusCaptura" role="status"></p>
                         </div>
-                        <button class="home-captura-botao" type="button" disabled>
+                        <button id="baixarCaptura" class="home-captura-botao" type="button">
                             <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>
                             Baixar script Python
                         </button>
@@ -170,9 +171,7 @@
         </div>
         <div class="sidebar-overlay" id="sidebarOverlay"></div>
         <script src="../js/sessao.js"></script>
-        <script>
-            if (!obterUsuarioLogado()) window.location.replace("../login.html");
-        </script>
+        <script src="./js/home.js"></script>
         <script src="./js/dashboard.js"></script>
     </body>
 </html>
