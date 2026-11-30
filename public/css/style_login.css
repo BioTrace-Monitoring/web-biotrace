@@ -449,6 +449,66 @@ label {
     opacity: 1;
 }
 
+.login-feedback {
+    width: min(360px, calc(100% - 32px));
+    margin: auto;
+    border: 0;
+    border-radius: 20px;
+    background: transparent;
+}
+
+.login-feedback::backdrop {
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(8px);
+}
+
+.login-feedback .sucesso-card {
+    width: 100%;
+    opacity: 1;
+    transform: none;
+}
+
+.login-feedback [hidden] {
+    display: none;
+}
+
+.login-spinner,
+.login-erro {
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+}
+
+.login-spinner {
+    border: 5px solid #eee8fa;
+    border-top-color: #6d3fc0;
+    animation: girar-login .8s linear infinite;
+}
+
+.login-erro {
+    display: grid;
+    place-items: center;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 42px;
+    font-weight: bold;
+}
+
+.login-feedback .btnRec {
+    margin-top: 24px;
+}
+
+@keyframes girar-login {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-spinner {
+        animation: none;
+    }
+}
+
 .sucesso-check {
     width: 80px;
     height: 80px;
