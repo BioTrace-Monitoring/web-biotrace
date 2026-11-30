@@ -72,6 +72,7 @@ async function carregarDados() {
         $('period').disabled = true;
 
         const resposta = await fetch('/billing/custos', {
+            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
             cache: 'no-store'
         });
 
@@ -970,6 +971,7 @@ async function atualizarDados() {
 
     try {
         const resposta = await fetch('/billing/atualizar', {
+            headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
             method: 'POST'
         });
 
@@ -993,13 +995,13 @@ async function atualizarDados() {
     }
 }
 
-$('refreshBilling').addEventListener('click', atualizarDados);
-
-setInterval(configurarBotaoAtualizacao, 60000);
 // ======================================================
 // INICIALIZAÇÃO
 // ======================================================
 
-$('period').addEventListener('change', render);
-
-carregarDados();
+if (exigirCargo(['BioTrace'])) {
+    $('refreshBilling').addEventListener('click', atualizarDados);
+    $('period').addEventListener('change', render);
+    setInterval(configurarBotaoAtualizacao, 60000);
+    carregarDados();
+}
