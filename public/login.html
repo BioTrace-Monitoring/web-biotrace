@@ -42,7 +42,7 @@
             <h1>Acessar Conta</h1>
             <p class="subtitulo">Insira suas credenciais para entrar no sistema</p>
 
-            <form onsubmit="return entrar()">
+            <form onsubmit="entrar(event)">
                 <label for="ipt_email_user">E-mail</label>
                 <div class="campo">
                     <span class="icone" aria-hidden="true"></span>
@@ -110,6 +110,20 @@
         </div>
     </footer>
 
+    <dialog id="login-feedback" class="login-feedback" aria-labelledby="titulo-feedback-login" aria-describedby="mensagem-feedback-login">
+        <div class="sucesso-card">
+            <div id="login-spinner" class="login-spinner" aria-hidden="true"></div>
+            <div id="login-erro" class="login-erro" aria-hidden="true" hidden>✕</div>
+            <div role="status">
+                <h2 id="titulo-feedback-login">Entrando…</h2>
+                <p id="mensagem-feedback-login">Aguarde a confirmação do login.</p>
+            </div>
+            <form method="dialog">
+                <button id="fechar-feedback-login" class="btnRec" type="submit" hidden>Tentar novamente</button>
+            </form>
+        </div>
+    </dialog>
+
     <div id="login-sucesso" class="login-sucesso">
         <div class="sucesso-card">
             <div class="sucesso-check">
@@ -139,79 +153,83 @@
         }
 
 
-        function entrar() {
-            var emailVar = ipt_email_user.value;
-            var senhaVar = ipt_senha_user.value;
+        const feedbackLogin = document.getElementById('login-feedback');
+        const fecharFeedbackLogin = document.getElementById('fechar-feedback-login');
 
-            if (emailVar == "" || senhaVar == "") {
-                alert("Verifique os campos em branco");
-                return false;
+        feedbackLogin.addEventListener('cancel', function (evento) {
+            if (fecharFeedbackLogin.hidden) evento.preventDefault();
+        });
+
+        function mostrarFeedbackLogin(erro = '') {
+            document.getElementById('login-spinner').hidden = Boolean(erro);
+            document.getElementById('login-erro').hidden = !erro;
+            document.getElementById('titulo-feedback-login').textContent = erro ? 'Falha no login' : 'Entrando…';
+            document.getElementById('mensagem-feedback-login').textContent = erro || 'Aguarde a confirmação do login.';
+            fecharFeedbackLogin.hidden = !erro;
+            if (!feedbackLogin.open) feedbackLogin.showModal();
+            if (erro) fecharFeedbackLogin.focus();
+        }
+
+        async function entrar(evento) {
+            evento.preventDefault();
+            const botao = evento.currentTarget.querySelector('button[type="submit"]');
+            if (botao.disabled) return;
+
+            const email = document.getElementById('ipt_email_user').value.trim();
+            const senha = document.getElementById('ipt_senha_user').value;
+            if (!email || !senha) {
+                mostrarFeedbackLogin('Preencha o e-mail e a senha.');
+                return;
             }
 
-            console.log("FORM LOGIN:", emailVar);
-
-            fetch("/usuario/autenticar", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    emailServer: emailVar,
-                    senhaServer: senhaVar
-                })
-            })
-                .then(function (resposta) {
-
-                    if (resposta.ok) {
-                        return resposta.json();
-                    }
-
-                    return resposta.text().then(function (mensagem) {
-                        throw new Error(mensagem);
-                    });
-                })
-                .then(function (json) {
-
-                    console.log("LOGIN REALIZADO:", json);
-
-                    // Salva os dados do usuário na sessão
-                    localStorage.EMAIL_USUARIO = json.email;
-                    localStorage.NOME_USUARIO = json.nome;
-                    localStorage.ID_USUARIO = json.id;
-                    localStorage.FK_EMPRESA = json.fk_empresa;
-                    localStorage.CARGO_USUARIO = json.cargo;
-                    localStorage.setItem('token', json.token);
-
-                    console.log("Sessão salva:", localStorage);
-
-                    // Define o painel de acordo com a empresa
-                    var destino;
-
-                    if (Number(json.fk_empresa) === 1) {
-                        destino = "painel_admin/index.html";
-                    } else {
-                        destino = "painel_cliente/index.html";
-                    }
-
-                    var telaSucesso = document.getElementById("login-sucesso");
-                    var mensagemSucesso = document.getElementById("mensagem-sucesso");
-
-                    mensagemSucesso.textContent = `Seja bem-vindo(a), ${json.nome}!`;
-
-                    telaSucesso.classList.add("ativo");
-
-                    setTimeout(function () {
-                        window.location.href = destino;
-                    }, 1500);
-                })
-                .catch(function (erro) {
-
-                    console.error("Erro ao realizar login:", erro);
-
-                    alert(erro.message || "Erro ao realizar login.");
+            botao.disabled = true;
+            mostrarFeedbackLogin();
+            try {
+                const resposta = await fetch('/usuario/autenticar', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ emailServer: email, senhaServer: senha })
                 });
+                if (resposta.status === 401) {
+                    mostrarFeedbackLogin('E-mail ou senha inválidos.');
+                    botao.disabled = false;
+                    return;
+                }
+                if (!resposta.ok) throw new Error('Falha na autenticação.');
+                const json = await resposta.json();
 
-            return false;
+                // Salva os dados do usuário na sessão
+                localStorage.EMAIL_USUARIO = json.email;
+                localStorage.NOME_USUARIO = json.nome;
+                localStorage.ID_USUARIO = json.id;
+                localStorage.FK_EMPRESA = json.fk_empresa;
+                localStorage.CARGO_USUARIO = json.cargo;
+                localStorage.setItem('token', json.token);
+
+                // Define o painel de acordo com a empresa
+                var destino;
+
+                if (Number(json.fk_empresa) === 1) {
+                    destino = "painel_admin/index.html";
+                } else {
+                    destino = "painel_cliente/index.html";
+                }
+
+                var telaSucesso = document.getElementById("login-sucesso");
+                var mensagemSucesso = document.getElementById("mensagem-sucesso");
+
+                mensagemSucesso.textContent = `Seja bem-vindo(a), ${json.nome}!`;
+
+                feedbackLogin.close();
+                telaSucesso.classList.add("ativo");
+
+                setTimeout(function () {
+                    window.location.href = destino;
+                }, 1500);
+            } catch (erro) {
+                mostrarFeedbackLogin('Não foi possível entrar. Tente novamente.');
+                botao.disabled = false;
+            }
         }
     </script>
 
